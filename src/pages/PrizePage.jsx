@@ -169,6 +169,7 @@ export default function PrizePage() {
   const shown = won || (selected?.prize
     ? { prize: { id: selected.prize.prizeId, tier: selected.prize.tier }, code: selected.prize.code, validUntil: selected.prize.validUntil }
     : null);
+  const rtlText = ["he", "iw", "ar"].includes(String(i18n.language || "").slice(0, 2));
   const dateOf = (ms) => (ms ? new Date(ms).toLocaleDateString(i18n.language) : "");
 
   /* An order that was spun before is parked on its prize, so the wheel and the
@@ -373,7 +374,14 @@ export default function PrizePage() {
                           fontFamily="Georgia, serif"
                           fontSize="11.5"
                           fill={isWinner ? "var(--pz-win-label)" : isJackpot && !isPeek ? "var(--pz-on-jackpot)" : "var(--pz-label)"}
-                          letterSpacing="0.2"
+                          /* Letter-spacing breaks Hebrew/Arabic joining and
+                             ordering in Safari's SVG text (letters come out
+                             scrambled), so it applies to Latin text only. The
+                             direction is set on the text itself, because a
+                             rotated SVG <text> does not reliably inherit it. */
+                          letterSpacing={rtlText ? undefined : "0.2"}
+                          direction={rtlText ? "rtl" : "ltr"}
+                          style={{ unicodeBidi: "isolate" }}
                         >
                           {rows.map((row, k) => (
                             <tspan

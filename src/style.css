@@ -2408,6 +2408,52 @@ html.has-admin-geo-fab .admin-geo-fab { display: flex; }
   }
 }
 
+/* Phones: the three floating buttons (accessibility, WhatsApp, translate) sat
+   in a 45px column over the left edge of the page and covered the checkboxes
+   and the left end of full-width buttons ("I accept the terms", "Continue").
+   Make them small and tuck them half off the edge so only a thumb-sized tab
+   shows; they are still one tap away. Kept after the other mobile rules so it
+   wins. */
+@media (max-width: 768px) {
+  .accessibility-widget,
+  .whatsapp-fab {
+    width: 32px;
+    height: 32px;
+    left: -10px;
+    padding: 2px;
+    opacity: .85;
+  }
+  .accessibility-widget { bottom: 84px; }
+  .whatsapp-fab { bottom: 46px; }
+
+  .accessibility-widget-ring,
+  .whatsapp-fab-ring {
+    width: 22px;
+    height: 22px;
+    border-width: 1.5px;
+  }
+  .accessibility-widget svg,
+  .whatsapp-fab svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .translate-fab {
+    left: 2px !important;
+    bottom: 6px !important;
+    opacity: .85;
+  }
+  .translate-fab img {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .accessibility-panel {
+    left: 30px;
+    bottom: 84px;
+  }
+}
+
 /* =========================================
    Dark mode overrides (html[data-theme="dark"])
    Token flips live in :root above; the rules
