@@ -8,7 +8,14 @@ LensDance is a website for an equestrian/horse-riding photographer. Clients sign
 
 ## Commands
 
-- `npm start` — run the CRA dev server at http://localhost:3000
+- `npm start` — run the CRA dev server at http://localhost:3000. **On this
+  machine it can fail** with `options.allowedHosts[0] should be a non-empty
+  string`: the `"proxy"` line in `package.json` makes CRA require a private LAN
+  address for its host check, and none is detected. The clean fix is to remove
+  `"proxy"` and put the same forwarding in `src/setupProxy.js`
+  (`http-proxy-middleware`, `/api` to `http://127.0.0.1:3001`), which does not
+  trigger that check. Not done yet; do not "fix" it with
+  `DANGEROUSLY_DISABLE_HOST_CHECK`.
 - `npm run build` — production build to `build/`
 - `npm test` — Jest/react-scripts test runner (watch mode); run a single file with `npm test -- src/App.test.js`
 - `npm run vercel-dev` — run with Vercel serverless functions (`api/`) locally
@@ -142,9 +149,57 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
   - **The prizes table has ONE source**, `api/_prizes.js` (weights, labels, end
     dates, the functions region). `node scripts/sync-prizes.js` writes
     `src/config/prizes.js` and `functions/prizes.js`; `src/config/prizes.test.js`
-    fails on any drift. Changing weights or `PRIZE_VALID_UNTIL` means: edit
-    `api/_prizes.js` (and `src/config/features.js` for the dates), run the sync,
-    redeploy the functions.
+    fails on any drift. Changing weights, the end date, the 100 days or the
+    referral cap means: edit `api/_prizes.js`, run the sync, redeploy the
+    functions. Nothing else holds those values any more.
+  - **To EXTEND the wheel, change ONE constant**: `PRIZE_WHEEL_UNTIL` in
+    `api/_prizes.js` (then `node scripts/sync-prizes.js` and
+    `firebase deploy --only functions`). It closes spins by order AND by credit
+    (credits have no expiry of their own, they end with the wheel), and every
+    page reads it from the generated copy. `src/config/features.js` no longer
+    has a copy.
+  - **Prizes are valid `PRIZE_VALIDITY_DAYS = 100` days from the day they are
+    WON** (not a fixed date): `prizeValidUntil(now)` in `functions/lib/wheel.js`
+    = the Israel calendar day of the win + 100 calendar days, stored as
+    `validUntil` ("YYYY-MM-DD") on the prize; usable through that whole day.
+    A prize won just before the wheel closes outlives it (only spinning stops).
+    Prizes already stored keep their own `validUntil`; `PRIZE_VALID_UNTIL` is
+    retired.
+  - **Spin credits**: `users/{uid}/spinCredits/{creditId}`, one document per
+    spin, written only by functions (clients read their own). Two sources:
+    `referral` (one per paid NEW friend, `REFERRAL_CREDIT_CAP = 5` per
+    referrer counting every one ever granted) and `admin` (`grantSpins`, 1 to
+    10, note required, who and why are on the document, plus a log line).
+    `spin({ creditId })` is the same idempotent transaction as an order: the
+    prize is written under the CREDIT's id and keeps `orderId` = the credit's
+    SOURCE order (the customer's latest order when it was granted), so "never on
+    the order it was won on" and "only a later paid order" still behave. Two
+    things depend on that: `orderStates()` ignores prizes that have `creditId`
+    (else the source order would look spun), and the earliest-capped-prize rule
+    compares by DOCUMENT id (`docId`), not `orderId`.
+  - **Referral**: `getReferralCode` gives each customer (with at least one
+    order) a stable `FR-XXXXXX` (`users/{uid}/referral/me`; `referralCodes/{code}`
+    is the server's lookup, closed to browsers). The link is
+    `/register?ref=CODE` (remembered through login, `src/lib/referral.js`); the
+    sign-up form (`ReferralApply`, new customers only) writes `referredBy` on the
+    registration, a HINT only. The credit is granted by the admin-only callable
+    `grantReferral({ orderId })`, called by the admin page right after it marks
+    a deposit paid (NO Firestore triggers anywhere): the server checks the
+    deposit is paid, the code is real, referrer is not the friend (uid, email,
+    phone digits), the friend has no earlier registration, one credit per friend
+    (the credit id derives from the friend, so retries and un-mark/re-mark never
+    double grant) and the cap. Un-marking a deposit never takes a credit back.
+  - **Where the prize is shown**: the win popup (`WinPopup`) and "My gifts" on
+    `/me` (`MyGifts`, with the referral block); nothing is listed under the
+    wheel on `/prize`. The wheel is `PrizeWheel` (shared by `/prize` and the home
+    page band `HomeWheelBand`, which only offers a spin to a signed-in customer
+    with one; everyone else gets log in / register: no anonymous prizes).
+  - **"The wheel is waiting" popup** (`WheelWaitingPopup`, mounted in App.js
+    inside `MaintenanceGate`): a signed-in customer with a spin available, once
+    per visit, dismissal remembered in localStorage (inside try/catch), back only
+    for a NEW spin; never on `/prize*`, `/admin*`, login/sign-up, `/register`, or
+    over the win popup. One cached read per session (`src/lib/wheelSources.js`).
+    The rules are pure and tested in `src/lib/wheelWaiting.js`.
   - **Test spins**: `/prize?test=1` adds a "test spin" button. `spin` accepts
     `{ test: true }` (the exact value only) from the admin and from emails in
     the `WHEEL_TEST_EMAILS` function parameter (`functions/.env`, see
@@ -156,8 +211,6 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     (development builds only) talks to the Firebase emulators (Auth, Firestore,
     Functions: `firebase emulators:start`; needs Java). Function logic tests:
     `cd functions && npm test`. Rules tests: `scripts/firestore-rules.test.js`.
-  - **`PRIZE_VALID_UNTIL` (`src/config/features.js` and `api/_prizes.js`) is a
-    PLACEHOLDER** (`2027-06-30`). Itamar to set the real end of season.
   - **Odds are intentionally NOT on the wheel page**: no percentages and no
     "rare" wording there. They are in `/prize-terms`, generated from the same
     weights. Legal review of that approach is still outstanding.

@@ -2,7 +2,7 @@
 //
 // End-to-end test of the prize wheel against the Firebase EMULATORS (Auth,
 // Firestore, Functions): the real functions code, the real firestore.rules and
-// real transactions, with nothing touching the real project. 55 checks: spinning, the code check for the registration form,
+// real transactions, with nothing touching the real project. spinning, the code check for the registration form, 100-day validity, spin credits, referral, admin grants,
 // the refusals, TEST mode, the rules (a customer cannot write a prize), redeeming,
 // the one-capped-prize rule and the team / jackpot details.
 //
@@ -67,7 +67,7 @@ const why = (r) => (r.error ? r.details || r.status : "OK");
   check("a customer spins their own order", !s1.error && /^LD-[A-HJ-NP-Z2-9]{6}$/.test(s1.code), `${s1.prize?.id} ${s1.code}`);
   const doc1 = await getDoc(`users/${cust.uid}/prizes/${O1}`);
   check("the prize document exists under their own data with exactly the agreed fields", doc1.status === 200 && Object.keys(doc1.data).sort().join() === "code,createdAt,extra,issuedAt,label,orderId,prizeId,redeemed,tier,validUntil", Object.keys(doc1.data || {}).join());
-  check("issuedAt is the ORDER's time, validUntil is the season end, redeemed and extra are empty", doc1.data.issuedAt === t0 && doc1.data.validUntil === "2027-06-30" && doc1.data.redeemed === null && doc1.data.extra === null);
+  check("issuedAt is the ORDER's time, validUntil is a date, redeemed and extra are empty", doc1.data.issuedAt === t0 && typeof doc1.data.validUntil === "string" && doc1.data.redeemed === null && doc1.data.extra === null);
   const s1b = await call("spin", { orderId: O1 }, cust.token);
   check("spinning the same order again returns the identical prize", s1b.code === s1.code && s1b.prize.id === s1.prize.id);
 
@@ -140,7 +140,7 @@ const why = (r) => (r.error ? r.details || r.status : "OK");
   const K = (code, token = cust.token) => call("checkPrizeCode", { code }, token);
   const mine = s1.code;                                                     // a real code of the customer's
   const k1 = await K(mine);
-  check("a customer's own code is accepted and says what it gives", k1.ok === true && k1.prize.prizeId === s1.prize.id && k1.validUntil === "2027-06-30", JSON.stringify(k1.prize));
+  check("a customer's own code is accepted and says what it gives", k1.ok === true && k1.prize.prizeId === s1.prize.id && k1.validUntil === doc1.data.validUntil, JSON.stringify(k1.prize));
   const variants = [mine.toLowerCase(), mine.slice(3), `  ${mine.slice(0, 5)} ${mine.slice(5)} `, mine.replace("-", "")];
   const kv = await Promise.all(variants.map((v) => K(v)));
   check("typed in lower case, without LD-, with spaces or without the hyphen: the same prize", kv.every((r) => r.ok === true && r.prize.prizeId === s1.prize.id));
@@ -171,6 +171,97 @@ const why = (r) => (r.error ? r.details || r.status : "OK");
   check("a second save is refused (already-submitted)", (await X(TEAM, { type: "team", friends, consent: true })).details === "already-submitted");
   const burstX = await Promise.all([1, 2, 3, 4].map(() => X(PLAIN.replace("M", "N"), { type: "team", friends, consent: true })));
   check("saving into a prize that does not exist is refused", burstX.every((r) => r.error));
+
+  /* ── the wheel upgrade: validity, spin credits, referral, admin grants ───── */
+  console.log("\n== prizes are valid 100 days from the day they are won ==");
+  const addDaysIso = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const israelToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  check("a real spin today stores validUntil = today (Israel) + 100 days", doc1.data.validUntil === addDaysIso(israelToday, 100), `${doc1.data.validUntil} vs ${addDaysIso(israelToday, 100)}`);
+
+  console.log("\n== grantSpins (admin) ==");
+  const parent = await signUp("parent@x.com");
+  const PO1 = "PPPPPPPPPPPPPPPPPPP1", PO2 = "PPPPPPPPPPPPPPPPPPP2";
+  await Promise.all([reg(PO1, parent.uid, t0, true), reg(PO2, parent.uid, t0 + 3 * day, false)]);
+  const G = (data, token = admin.token) => call("grantSpins", data, token);
+  check("a customer cannot give themselves spins (not-admin)", (await G({ uid: parent.uid, count: 2, note: "x" }, parent.token)).details === "not-admin");
+  check("not signed in is refused", (await G({ uid: parent.uid, count: 2, note: "x" }, null)).error === true);
+  check("0, 11, 2.5 and '3' spins are refused (bad-count)", (await Promise.all([0, 11, 2.5, "3"].map((count) => G({ uid: parent.uid, count, note: "x" })))).every((r) => r.details === "bad-count"));
+  check("a missing or blank note is refused (note-required)", (await G({ uid: parent.uid, count: 2, note: "  " })).details === "note-required" && (await G({ uid: parent.uid, count: 2 })).details === "note-required");
+  check("a customer with no order cannot be given spins (no-orders)", (await G({ uid: other.uid + "x", count: 1, note: "x" })).details === "no-orders");
+  check("nothing was written by the refused calls", (await listDocs(`users/${parent.uid}/spinCredits`)).length === 0);
+  const g1 = await G({ uid: parent.uid, count: 3, note: "three children" });
+  const credits1 = await listDocs(`users/${parent.uid}/spinCredits`);
+  check("the admin gives 3 spins: three credit documents with who and why", g1.granted === 3 && credits1.length === 3 && credits1.every((d) => d.fields.grantedBy.stringValue === ADMIN_EMAIL && d.fields.note.stringValue === "three children" && d.fields.reason.stringValue === "admin"), String(credits1.length));
+  check("they all point at the customer's LATEST order", credits1.every((d) => d.fields.sourceOrderId.stringValue === PO2));
+  const cid = credits1[0].name.split("/").pop();
+  const cdoc = (id, token) => getDoc(`users/${parent.uid}/spinCredits/${id}`, token);
+  check("the customer can read their credit; another customer cannot", (await cdoc(cid, parent.token)).status === 200 && (await cdoc(cid, other.token)).status === 403);
+  const wc = (method, token) => fetch(`${FS}/users/${parent.uid}/spinCredits/${cid}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: method === "PATCH" ? JSON.stringify({ fields: { usedAt: { nullValue: null } } }) : undefined }).then((r) => r.status);
+  check("nobody can edit or delete a credit from a browser (owner and admin)", (await wc("PATCH", parent.token)) === 403 && (await wc("DELETE", parent.token)) === 403 && (await wc("PATCH", admin.token)) === 403);
+
+  console.log("\n== spin by credit ==");
+  const c1 = await call("spin", { creditId: cid }, parent.token);
+  check("a credit is spent on the wheel", !c1.error && c1.creditId === cid && c1.orderId === PO2, why(c1));
+  const pdoc = await getDoc(`users/${parent.uid}/prizes/${cid}`);
+  check("the prize is under the CREDIT's id, won on the source order, valid 100 days", pdoc.status === 200 && pdoc.data.orderId === PO2 && pdoc.data.creditId === cid && pdoc.data.validUntil === addDaysIso(israelToday, 100));
+  check("the credit is marked used, and the source order was NOT marked spun", (await cdoc(cid, parent.token)).data.usedAt && (await getDoc(`users/${parent.uid}/prizes/${PO2}`)).status === 404);
+  const again = await Promise.all(Array.from({ length: 8 }, () => call("spin", { creditId: cid }, parent.token)));
+  check("8 simultaneous spins on the same credit: the same prize, ONE document", again.every((r) => !r.error && r.code === c1.code) && (await listDocs(`users/${parent.uid}/prizes`)).filter((d) => d.name.endsWith(`/${cid}`)).length === 1);
+  const cid2 = credits1[1].name.split("/").pop(), cid3 = credits1[2].name.split("/").pop();
+  const two = await Promise.all([call("spin", { creditId: cid2 }, parent.token), call("spin", { creditId: cid3 }, parent.token), call("spin", { creditId: cid2 }, parent.token)]);
+  check("two other credits spent at once: two prizes, no double spend", two[0].code === two[2].code && two[0].code !== two[1].code && (await listDocs(`users/${parent.uid}/prizes`)).length === 3);
+  const oc = await call("spin", { creditId: cid }, other.token);
+  check("someone else's credit is refused (credit-not-found)", oc.error && oc.details === "credit-not-found", why(oc));
+  check("a malformed credit id is refused (bad-credit)", (await call("spin", { creditId: "../x" }, parent.token)).details === "bad-credit");
+  check("the order itself can still be spun afterwards", !(await call("spin", { orderId: PO2 }, parent.token)).error);
+
+  console.log("\n== referral ==");
+  const ref = await signUp("referrer@x.com");
+  const REFO = "RRRRRRRRRRRRRRRRRRR1";
+  await reg(REFO, ref.uid, t0, true);
+  await put(`registrations/${REFO}`, { userId: ref.uid, submittedAt: t0, depositPaid: true, competitionTitle: "Emulator cup", userEmail: "referrer@x.com", contact: "050-111-1111" });
+  check("a customer without an order has no referral code yet (no-orders)", (await call("getReferralCode", {}, (await signUp("noorders@x.com")).token)).details === "no-orders");
+  const rc = await call("getReferralCode", {}, ref.token);
+  check("a customer gets a stable FR- code", /^FR-[A-HJ-NP-Z2-9]{6}$/.test(rc.code) && (await call("getReferralCode", {}, ref.token)).code === rc.code, rc.code);
+  check("their code is readable by them and the lookup table is closed to browsers", (await getDoc(`users/${ref.uid}/referral/me`, ref.token)).status === 200 && (await getDoc(`referralCodes/${rc.code}`, ref.token)).status === 403 && (await getDoc(`referralCodes/${rc.code}`, admin.token)).status === 403);
+
+  const makeFriend = async (n, over = {}) => {
+    const u = await signUp(`friend${n}@x.com`);
+    const id = `FRIENDORDER${String(n).padStart(9, "0")}`;
+    await put(`registrations/${id}`, { userId: u.uid, submittedAt: t0 + n * 1000, depositPaid: false, competitionTitle: "Emulator cup", userEmail: `friend${n}@x.com`, contact: `052-222-${String(1000 + n)}`, referredBy: rc.code, ...over });
+    return { u, id };
+  };
+  const GR = (orderId, token = admin.token) => call("grantReferral", { orderId }, token);
+  const rcredits = async () => (await listDocs(`users/${ref.uid}/spinCredits`)).filter((d) => d.fields.reason.stringValue === "referral");
+  const f1 = await makeFriend(1);
+  check("a customer cannot grant a referral (not-admin)", (await GR(f1.id, f1.u.token)).details === "not-admin");
+  check("before the deposit is paid: nothing is granted", (await GR(f1.id)).reason === "unpaid" && (await rcredits()).length === 0);
+  await put(`registrations/${f1.id}`, { userId: f1.u.uid, submittedAt: t0 + 1000, depositPaid: true, competitionTitle: "Emulator cup", userEmail: "friend1@x.com", contact: "052-222-1001", referredBy: rc.code });
+  const grants = await Promise.all(Array.from({ length: 6 }, () => GR(f1.id)));
+  check("6 simultaneous grants for one paid friend: exactly ONE credit", grants.filter((g) => g.granted).length === 1 && (await rcredits()).length === 1, JSON.stringify(grants.map((g) => g.reason || "granted")));
+  check("a later grant for the same friend is refused (already-granted)", (await GR(f1.id)).reason === "already-granted" && (await rcredits()).length === 1);
+  const rcr = (await rcredits())[0];
+  check("the credit records the friend and points at the referrer's order", rcr.fields.friendUid.stringValue === f1.u.uid && rcr.fields.sourceOrderId.stringValue === REFO && rcr.fields.usedAt.nullValue === null);
+
+  const paid = (n, over = {}) => makeFriend(n, { depositPaid: true, ...over });
+  const selfUid = await paid(50, { userId: ref.uid });
+  check("self-referral by account is refused", (await GR(selfUid.id)).reason === "self");
+  const selfMail = await paid(51, { userEmail: "REFERRER@x.com" });
+  check("self-referral by email is refused", (await GR(selfMail.id)).reason === "self");
+  const selfPhone = await paid(52, { contact: "+972 50 111 1111" });
+  check("self-referral by phone is refused", (await GR(selfPhone.id)).reason === "self");
+  const oldCustomer = await paid(53);
+  await put(`registrations/OLDORDEROLDORDEROLD1`, { userId: oldCustomer.u.uid, submittedAt: t0 - 5 * day, depositPaid: true, competitionTitle: "Earlier cup", userEmail: "friend53@x.com", contact: "052-222-1053" });
+  check("a friend who already ordered before is not a new customer", (await GR(oldCustomer.id)).reason === "not-new");
+  check("an unknown code earns nothing", (await GR((await paid(54, { referredBy: "FR-QQ22QQ" })).id)).reason === "unknown-code");
+  check("no credit was created by any refused grant", (await rcredits()).length === 1);
+
+  for (const n of [2, 3, 4, 5]) await GR((await paid(n)).id);
+  check("up to the cap of 5 referral credits are granted", (await rcredits()).length === 5, String((await rcredits()).length));
+  const over = await GR((await paid(6)).id);
+  check("the 6th is refused (cap-reached)", over.reason === "cap-reached" && (await rcredits()).length === 5);
+  const rspin = await call("spin", { creditId: rcr.name.split("/").pop() }, ref.token);
+  check("the referrer spends a referral credit", !rspin.error && rspin.orderId === REFO);
 
   console.log(`\n${pass} passed, ${fail} failed`);
   if (process.env.WHEEL_E2E_IDS) require("fs").writeFileSync(process.env.WHEEL_E2E_IDS, JSON.stringify({ cust, O1, O2, O3 })); // optional, for browser tests
