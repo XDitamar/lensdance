@@ -1,0 +1,79 @@
+/* src/components/ReferralShare.css
+   "Bring a friend": the referral code with a copy and a WhatsApp button. It
+   borrows the wheel's tokens (.prize-scope), so it follows the site's light and
+   dark themes. Targets are 44px or more, and the page's side padding keeps it
+   clear of the floating buttons tucked on the left edge of a phone. */
+
+.ref-share {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  margin: 40px auto 0;
+  padding: 22px 20px 18px;
+  background: var(--pz-surface);
+  border: 1px solid var(--pz-line);
+  color: var(--pz-body);
+  text-align: center;
+}
+.ref-title {
+  margin: 0 0 8px;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 400;
+  color: var(--pz-ink);
+}
+.ref-body { margin: 0 0 14px; font-size: 14px; line-height: 1.7; }
+.ref-label {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--pz-accent);
+}
+.ref-code {
+  font-family: Georgia, serif;
+  font-size: 24px;
+  letter-spacing: .14em;
+  color: var(--pz-ink);
+  margin: 0 0 6px;
+  user-select: all;
+}
+.ref-link {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--pz-fine);
+  word-break: break-all;
+  user-select: all;
+}
+.ref-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.ref-btn {
+  min-height: 44px;
+  min-width: 140px;
+  box-sizing: border-box;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--pz-deep);
+  background: transparent;
+  border: 1px solid var(--pz-camel);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform .16s var(--pz-ease-out), background .2s ease;
+}
+.ref-btn-solid { background: var(--pz-deep); color: var(--pz-on-deep); border-color: var(--pz-deep); }
+.ref-btn:active { transform: scale(.97); }
+.ref-btn:focus-visible { outline: 2px solid var(--pz-deep); outline-offset: 3px; }
+.ref-note { min-height: 1.4em; margin: 8px 0 0; font-size: 12px; color: var(--pz-accent); }
+.ref-fine { margin: 6px 0 0; font-size: 12px; line-height: 1.7; color: var(--pz-fine); }
+
+@media (max-width: 480px) {
+  .ref-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref-btn { transition: none; }
+  .ref-btn:active { transform: none; }
+}

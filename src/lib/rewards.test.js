@@ -3,7 +3,7 @@
 jest.mock("../firebase", () => ({ db: {}, auth: { currentUser: { uid: "u1" } }, app: {}, USE_EMULATORS: false }));
 jest.mock("firebase/firestore", () => ({ collection: jest.fn(), doc: jest.fn(), getDocs: jest.fn(), getDoc: jest.fn(), query: jest.fn(), where: jest.fn() }));
 jest.mock("./competitions", () => ({ fetchMyRegistrations: jest.fn() }));
-jest.mock("./functions", () => ({ callSpin: jest.fn(), callRedeemPrize: jest.fn(), callSavePrizeExtra: jest.fn(), callCheckPrizeCode: jest.fn() }));
+jest.mock("./functions", () => ({ callSpin: jest.fn(), callRedeemPrize: jest.fn(), callSavePrizeExtra: jest.fn(), callCheckPrizeCode: jest.fn(), callGetReferralCode: jest.fn(), callGrantReferral: jest.fn(), callGrantSpins: jest.fn() }));
 
 const { callSpin, callRedeemPrize, callSavePrizeExtra } = require("./functions");
 const R = require("./rewards");
@@ -144,4 +144,74 @@ test("checkPrizeCode turns a failed call into an error with a machine code", asy
   await expect(R.checkPrizeCode("LD-AB23CD")).rejects.toMatchObject({ code: "unavailable" });
   callCheckPrizeCode.mockRejectedValueOnce(fnError("unauthenticated", undefined));
   await expect(R.checkPrizeCode("LD-AB23CD")).rejects.toMatchObject({ code: "not-signed-in" });
+});
+
+/* ── spin credits ──────────────────────────────────────────────────────── */
+
+test("requestSpin sends a credit as { creditId }, an order as { orderId }", async () => {
+  callSpin.mockResolvedValue({ data: { prize: { id: "disc-5" }, code: "LD-AAAAAA", orderId: "SRC", creditId: "CR1", index: 0 } });
+  await R.requestSpin({ creditId: "CR1" });
+  expect(callSpin).toHaveBeenLastCalledWith({ creditId: "CR1" });
+  await R.requestSpin("O1");
+  expect(callSpin).toHaveBeenLastCalledWith({ orderId: "O1" });
+  await R.requestSpin({ creditId: "CR1" }, { test: true });
+  expect(callSpin).toHaveBeenLastCalledWith({ test: true });
+});
+
+test("credit failures have their own friendly message key", async () => {
+  const err = (code) => Object.assign(new Error(code), { code });
+  for (const c of ["credit-not-found", "credit-used", "bad-credit"]) expect(R.spinErrorKey(err(c))).toBe("errorCredit");
+  callSpin.mockRejectedValueOnce(fnError("failed-precondition", "credit-used"));
+  await expect(R.requestSpin({ creditId: "CR1" })).rejects.toMatchObject({ code: "credit-used" });
+});
+
+test("a prize won by CREDIT does not make its source order look spun", () => {
+  const orders = [{ id: "SRC", submittedAt: Date.parse("2026-11-01T10:00:00Z") }, { id: "OTHER", submittedAt: Date.parse("2026-11-02T10:00:00Z") }];
+  const creditPrize = { prizeId: "disc-5", orderId: "SRC", docId: "CRaaaaaaaaaaaaaaaaaa", creditId: "CRaaaaaaaaaaaaaaaaaa" };
+  const now = new Date("2026-11-05T10:00:00Z");
+  const states = R.orderStates(orders, [creditPrize], now);
+  expect(states.find((o) => o.id === "SRC")).toMatchObject({ prize: null, spinnable: true });
+  const orderPrize = { prizeId: "disc-5", orderId: "SRC", docId: "SRC" };
+  expect(R.orderStates(orders, [orderPrize], now).find((o) => o.id === "SRC")).toMatchObject({ spinnable: false });
+});
+
+test("spendableCredits: unused only, and none once the wheel has closed (credits end with it)", () => {
+  const credits = [{ id: "A", usedAt: null }, { id: "B", usedAt: 5 }, { id: "C", usedAt: null }];
+  expect(R.spendableCredits(credits, new Date("2026-12-31T21:00:00Z")).map((c) => c.id)).toEqual(["A", "C"]);
+  expect(R.spendableCredits(credits, new Date("2026-12-31T22:30:00Z"))).toEqual([]);
+  expect(R.spendableCredits(undefined)).toEqual(expect.any(Array));
+});
+
+test("the admin and referral helpers call the right function", async () => {
+  const { callGetReferralCode, callGrantReferral, callGrantSpins } = require("./functions");
+  callGetReferralCode.mockResolvedValue({ data: { code: "FR-AB23CD" } });
+  expect(await R.getReferralCode()).toBe("FR-AB23CD");
+  callGrantReferral.mockResolvedValue({ data: { ok: true, granted: true } });
+  expect(await R.grantReferral("O1")).toEqual({ ok: true, granted: true });
+  expect(callGrantReferral).toHaveBeenCalledWith({ orderId: "O1" });
+  callGrantSpins.mockResolvedValue({ data: { ok: true, granted: 3 } });
+  await R.grantSpins("u1", 3, "three children");
+  expect(callGrantSpins).toHaveBeenCalledWith({ uid: "u1", count: 3, note: "three children" });
+  callGrantSpins.mockRejectedValueOnce(fnError("invalid-argument", "note-required"));
+  await expect(R.grantSpins("u1", 3, "")).rejects.toMatchObject({ code: "note-required" });
+  callGetReferralCode.mockRejectedValueOnce(fnError("failed-precondition", "no-orders"));
+  await expect(R.getReferralCode()).rejects.toMatchObject({ code: "no-orders" });
+});
+
+test("prizeRules (screen) agrees with the server when two capped prizes share one source order", () => {
+  const NOW = new Date("2026-11-01T10:00:00Z");
+  const a = { prizeId: "disc-50", orderId: "ORDER", docId: "ORDER", issuedAt: 1000, validUntil: "2027-06-30", redeemed: null };
+  const b = { prizeId: "pack-gift", orderId: "ORDER", docId: "CRaaaaaaaaaaaaaaaaaa", creditId: "CRaaaaaaaaaaaaaaaaaa", issuedAt: 1000, validUntil: "2027-06-30", redeemed: null };
+  for (const prize of [a, b]) {
+    expect(checkPrize({ prize, allPrizes: [a, b], now: NOW })).toBe(wheel.checkPrize({ prize, allPrizes: [a, b], now: NOW }));
+  }
+  expect([a, b].map((p) => checkPrize({ prize: p, allPrizes: [a, b], now: NOW })).filter((r) => r === null)).toHaveLength(1);
+});
+
+test("a prize is expired on the screen exactly when the server says so, across the 100-day edge", () => {
+  const p = { prizeId: "disc-5", orderId: "A", docId: "A", issuedAt: 1000, validUntil: "2027-03-03", redeemed: null };
+  for (const iso of ["2027-03-03T21:59:00Z", "2027-03-03T22:01:00Z", "2027-03-04T10:00:00Z", "2026-11-23T10:00:00Z"]) {
+    const now = new Date(iso);
+    expect(checkPrize({ prize: p, allPrizes: [p], now })).toBe(wheel.checkPrize({ prize: p, allPrizes: [p], now }));
+  }
 });

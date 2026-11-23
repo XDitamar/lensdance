@@ -11,7 +11,14 @@
 import { isCapped, isExpired } from "../config/prizes";
 
 /**
- * The prize itself. `prize` and each of `allPrizes` = { prizeId, orderId,
+ * A prize's identity: its document id (the order id for a prize won by order, the
+ * credit id for one won by credit, which keeps `orderId` pointing at its source
+ * order). Rows from rewards.js carry `docId`; old shapes fall back to orderId.
+ */
+export const docId = (p) => p.docId || p.orderId;
+
+/**
+ * The prize itself. `prize` and each of `allPrizes` = { prizeId, orderId, docId,
  * issuedAt (ms), validUntil, redeemed }. Returns null, or "already-redeemed" |
  * "expired" | "capped-limit".
  */
@@ -21,8 +28,8 @@ export function checkPrize({ prize, allPrizes, now = new Date() }) {
   if (isCapped(prize.prizeId)) {
     const capped = (allPrizes || [])
       .filter((p) => isCapped(p.prizeId))
-      .sort((a, b) => a.issuedAt - b.issuedAt || String(a.orderId).localeCompare(String(b.orderId)));
-    if (capped.length && capped[0].orderId !== prize.orderId) return "capped-limit";
+      .sort((a, b) => a.issuedAt - b.issuedAt || String(docId(a)).localeCompare(String(docId(b))));
+    if (capped.length && docId(capped[0]) !== docId(prize)) return "capped-limit";
   }
   return null;
 }

@@ -392,7 +392,31 @@
     "prizeWhyNotLater": "This order is not later than the order it was won on",
     "prizeWhyWrongOwner": "This order does not belong to this customer",
     "prizeAlreadyRedeemed": "Already redeemed",
-    "prizeRequested": "The customer asked to use this code on order: {{order}}"
+    "prizeRequested": "The customer asked to use this code on order: {{order}}",
+    "prizeWonByCredit": "Won with an extra spin",
+    "spins": {
+      "title": "Extra spins",
+      "unused": "Unused extra spins: {{count}}",
+      "give": "Give spins",
+      "howMany": "How many spins",
+      "reason": "Reason (required)",
+      "reasonPlaceholder": "For example: a parent ordering for three children",
+      "continue": "Continue",
+      "confirm": "Give this customer {{count}} extra spins?",
+      "confirmYes": "Yes, give them",
+      "back": "Back",
+      "done": "{{count}} spins were added for the customer.",
+      "history": "Extra spins history",
+      "reasonReferral": "Friend referral",
+      "reasonAdmin": "Given by Alina",
+      "used": "Used",
+      "waiting": "Waiting",
+      "errCount": "You can give between 1 and 10 spins.",
+      "errNote": "Please write a reason.",
+      "errNoOrders": "This customer has no order yet, so spins cannot be added.",
+      "errEnded": "The wheel has ended, so spins cannot be added.",
+      "errAdmin": "Only the admin can give spins."
+    }
   },
   "testimonials": {
     "title": "What Our Clients Say",
@@ -453,7 +477,8 @@
     "delete": "Remove this sign-up",
     "confirmDelete": "Remove the sign-up for {{name}}?\n\nThis cannot be undone. The deposit record goes with it.",
     "deleteGroup": "Clear this competition's sign-ups",
-    "confirmDeleteGroup": "Delete all {{count}} sign-ups for \"{{name}}\"?\n\nThis cannot be undone."
+    "confirmDeleteGroup": "Delete all {{count}} sign-ups for \"{{name}}\"?\n\nThis cannot be undone.",
+    "referralGranted": "The customer who referred this order received an extra spin of the wheel."
   },
   "errors": {
     "userNotFound": "No account found with that email.",
@@ -767,6 +792,16 @@
       "capped": "This code cannot be used right now. You can write to Alina.",
       "attached": "This code is already attached to another of your orders.",
       "network": "We could not check the code. Please try again."
+    },
+    "referral": {
+      "toggle": "I came through a friend",
+      "label": "Friend's code",
+      "placeholder": "FR-XXXXXX",
+      "apply": "Apply",
+      "invalid": "That code does not look right. It looks like this: FR-XXXXXX.",
+      "applied": "Your friend's code <c>{{code}}</c> is attached to this order.",
+      "appliedNote": "The friend who invited you gets a spin of the wheel once your deposit is confirmed.",
+      "remove": "Remove code"
     }
   },
   "quote": {
@@ -992,11 +1027,12 @@
       "title": "Details",
       "until": "The wheel is available until {{date}}.",
       "noCash": "Benefits cannot be redeemed for cash and cannot be combined with each other unless stated otherwise.",
-      "validity": "Gifts are valid until {{date}}.",
+      "validity": "A gift is valid for {{days}} days from the day you win it.",
       "capped": "One limited gift is honoured per customer.",
       "confirm": "Gifts are subject to Alina's confirmation.",
       "oncePerOrder": "One spin per order.",
-      "redeemLater": "A gift can be used on a later order, once that order's deposit is paid. It cannot be used on the order it was won on."
+      "redeemLater": "A gift can be used on a later order, once that order's deposit is paid. It cannot be used on the order it was won on.",
+      "credits": "You can earn extra spins: for a new friend who signs up through your link and pays the deposit, or from Alina. They also end when the wheel closes."
     },
     "items": {
       "disc-5": {
@@ -1077,7 +1113,47 @@
     "errorNetwork": "No internet connection. Check your connection and try again.",
     "errorOrderNotFound": "We could not find that order in your account.",
     "errorOrderNotYours": "That order belongs to a different account.",
-    "errorOrderLate": "That order was placed after the wheel closed, so it has no spin."
+    "errorOrderLate": "That order was placed after the wheel closed, so it has no spin.",
+    "errorCredit": "This extra spin has already been used or is not available.",
+    "creditsWaiting": "Extra spins waiting for you: {{count}}",
+    "spinCredit": "Use an extra spin",
+    "savedInMe": "Your gift is also saved in your account, under \"My gifts\".",
+    "savedInMeLink": "To my gifts",
+    "referral": {
+      "title": "Bring a friend, get a spin",
+      "body": "For every new friend who signs up through your link and pays the deposit, you get an extra spin of the wheel, up to {{max}} spins.",
+      "none": "Your personal link will appear here after your first order.",
+      "codeLabel": "Your code",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copiedNote": "The link is copied. You can send it to a friend.",
+      "share": "Share on WhatsApp",
+      "shareMessage": "Hi! Sign up for competition photos with LensDance: {{link}}",
+      "fine": "Your friend must be a new customer. The spin is added once their order's deposit is confirmed."
+    },
+    "gifts": {
+      "title": "My gifts",
+      "empty": "You have no gifts yet. A spin of the wheel waits for you after every order.",
+      "toWheel": "To the prize wheel"
+    },
+    "waiting": {
+      "title": "The wheel is waiting for you",
+      "bodyOne": "You have a gift spin waiting. Spin now and see what you won.",
+      "bodyMany": "You have {{count}} spins waiting. Spin now and see what you win.",
+      "go": "Spin now",
+      "later": "Maybe later"
+    },
+    "home": {
+      "title": "Spin and win a gift",
+      "signedOut": "Log in or sign up to spin. A spin waits for you after every order.",
+      "ready": "You have a spin waiting. Tap to spin.",
+      "noSpin": "After every order a spin of the prize wheel waits for you.",
+      "spin": "To the wheel",
+      "login": "Log in",
+      "register": "Sign up for a competition",
+      "close": "Close",
+      "usingCredit": "Your extra spin is ready"
+    }
   },
   "prizeTerms": {
     "eyebrow": "Prize wheel",
@@ -1085,14 +1161,14 @@
     "whoTitle": "Who can spin and how spins are earned",
     "whoBody": "The wheel is open to registered customers who are signed in to their account. Every order (a competition sign-up) comes with one spin, and you can spin right after ordering, without waiting for the deposit to be paid. The result is fixed once per order and does not change if you spin again.",
     "periodTitle": "Period",
-    "periodBody": "The wheel can be spun until {{date}} (inclusive, Israel time). After that it can no longer be spun. Gifts already won stay valid until the date set for them.",
+    "periodBody": "The wheel can be spun until {{date}} (inclusive, Israel time). After that date it can no longer be spun, and extra spins that were not used end as well. Gifts already won stay valid as described in the validity section.",
     "prizesTitle": "The gifts",
     "prizesIntro": "The wheel has {{count}} gifts:",
     "followUps": "For the winning team, the winner gives the details of five friends on the site and confirms that they agreed to be contacted. For the jackpot, the winner chooses two different competitions on the site.",
     "cappedTitle": "One limited gift per customer",
     "cappedBody": "Six of the gifts are limited gifts. Each customer is entitled to have one limited gift honoured: the first limited gift they won. Any further limited gifts they win cannot be redeemed. The limited gifts are:",
     "validityTitle": "Validity",
-    "validityBody": "Every gift is valid until {{date}}. After that date it can no longer be redeemed.",
+    "validityBody": "Every gift is valid for {{days}} days from the day you win it, until the end of that last day (Israel time). After that it can no longer be redeemed. A gift won in the last days of the wheel stays valid after the wheel closes: only spinning stops.",
     "generalTitle": "General terms",
     "generalNoCash": "A gift cannot be redeemed for cash.",
     "generalNoCombine": "Gifts cannot be combined with each other unless stated otherwise.",
@@ -1108,6 +1184,10 @@
     "redeemTitle": "Redeeming a gift",
     "redeemLater": "A gift can only be redeemed on a later order, once the deposit on that order has been paid.",
     "redeemNotSame": "A gift cannot be redeemed on the order it was won on.",
-    "redeemAlina": "Redemption is recorded with Alina and subject to her confirmation."
+    "redeemAlina": "Redemption is recorded with Alina and subject to her confirmation.",
+    "creditsTitle": "Extra spins",
+    "creditsReferral": "Bringing a friend: for every new customer who signs up through your personal link, and whose first order's deposit has been paid and confirmed, you get one extra spin, up to {{max}} spins in total. A customer who has signed up before, or another account of the same person, does not count.",
+    "creditsAdmin": "A spin from Alina: Alina may add spins to a customer, for example to a parent ordering for several children. Every grant is recorded with its reason.",
+    "creditsEnd": "An extra spin is not tied to a particular order and has no expiry of its own: it ends with the wheel on {{date}}. A gift won with such a spin follows the same rules as any gift, and it cannot be redeemed on the customer's latest order at the time the spin was added, only on a later order whose deposit has been paid."
   }
 }

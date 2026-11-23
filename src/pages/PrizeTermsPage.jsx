@@ -17,7 +17,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { PRIZES, PRIZE_VALID_UNTIL, PRIZE_WHEEL_UNTIL, TOTAL_WEIGHT, dmy } from "../config/prizes";
+import { PRIZES, PRIZE_VALIDITY_DAYS, PRIZE_WHEEL_UNTIL, REFERRAL_CREDIT_CAP, TOTAL_WEIGHT, dmy } from "../config/prizes";
 import "./prize.css";
 
 export default function PrizeTermsPage() {
@@ -43,6 +43,13 @@ export default function PrizeTermsPage() {
         <section>
           <h2>{t("prizeTerms.periodTitle")}</h2>
           <p>{t("prizeTerms.periodBody", { date: dmy(PRIZE_WHEEL_UNTIL) })}</p>
+        </section>
+
+        <section>
+          <h2>{t("prizeTerms.creditsTitle")}</h2>
+          <p>{t("prizeTerms.creditsReferral", { max: REFERRAL_CREDIT_CAP })}</p>
+          <p>{t("prizeTerms.creditsAdmin")}</p>
+          <p>{t("prizeTerms.creditsEnd", { date: dmy(PRIZE_WHEEL_UNTIL) })}</p>
         </section>
 
         <section>
@@ -74,7 +81,7 @@ export default function PrizeTermsPage() {
 
         <section>
           <h2>{t("prizeTerms.validityTitle")}</h2>
-          <p>{t("prizeTerms.validityBody", { date: dmy(PRIZE_VALID_UNTIL) })}</p>
+          <p>{t("prizeTerms.validityBody", { days: PRIZE_VALIDITY_DAYS })}</p>
         </section>
 
         <section>

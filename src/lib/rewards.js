@@ -26,7 +26,10 @@ import { collection, getDocs } from "firebase/firestore";
 import { db, auth } from "../firebase";
 import { PRIZE_WHEEL_UNTIL, PRIZES, israelDay, prizeById, wheelOpen } from "../config/prizes";
 import { fetchMyRegistrations } from "./competitions";
-import { callCheckPrizeCode, callRedeemPrize, callSavePrizeExtra, callSpin } from "./functions";
+import {
+  callCheckPrizeCode, callGetReferralCode, callGrantReferral, callGrantSpins,
+  callRedeemPrize, callSavePrizeExtra, callSpin,
+} from "./functions";
 
 /** The wheel, in the order it is drawn. The table lives in src/config/prizes.js. */
 export const WHEEL = PRIZES;
@@ -36,13 +39,15 @@ export { prizeById };
 export const toMillis = (v) =>
   !v ? null : typeof v === "number" ? v : typeof v.toMillis === "function" ? v.toMillis() : v.seconds ? v.seconds * 1000 : null;
 
-/** One users/{uid}/prizes/{orderId} document, in the shape the pages use. */
+/** One users/{uid}/prizes/{docId} document, in the shape the pages use. `docId` is the document's own id: the order id, or the credit id for a prize won by credit (then `orderId` is the SOURCE order). */
 const fromDoc = (id, d) => ({
   prizeId: d.prizeId,
   label: d.label,
   tier: d.tier || prizeById(d.prizeId)?.tier || null,
   code: d.code,
   orderId: d.orderId || id,
+  docId: id,
+  creditId: d.creditId || null,
   issuedAt: toMillis(d.issuedAt),
   createdAt: toMillis(d.createdAt),
   validUntil: d.validUntil || null,
@@ -100,7 +105,8 @@ export const orderInTime = (order) =>
  * has no prize yet, the wheel is open and the order was placed in time.
  */
 export function orderStates(orders, prizes, now = new Date()) {
-  const byOrder = new Map((prizes || []).filter((p) => p.orderId).map((p) => [p.orderId, p]));
+  // A prize won by CREDIT also carries an orderId (its source order); it must not make that order look spun.
+  const byOrder = new Map((prizes || []).filter((p) => p.orderId && !p.creditId).map((p) => [p.orderId, p]));
   return (orders || []).map((o) => {
     const prize = byOrder.get(o.id) || null;
     return { ...o, prize, spinnable: !prize && wheelOpen(now) && orderInTime(o) };
@@ -133,10 +139,12 @@ function callError(e) {
  * is sent only for the exact value true, so a click event passed by mistake is
  * never read as one.
  */
-export async function requestSpin(orderId, { test } = {}) {
+export async function requestSpin(source, { test } = {}) {
   if (!auth.currentUser) throw Object.assign(new Error("not-signed-in"), { code: "not-signed-in" });
+  // `source` is an order id (a string) or { creditId }.
+  const body = test === true ? { test: true } : source && typeof source === "object" ? { creditId: source.creditId } : { orderId: source };
   try {
-    const res = await callSpin(test === true ? { test: true } : { orderId });
+    const res = await callSpin(body);
     return res.data;
   } catch (e) {
     throw callError(e);
@@ -155,6 +163,10 @@ export function spinErrorKey(err) {
     case "order-not-found":
     case "bad-order":
       return "errorOrderNotFound";
+    case "credit-not-found":
+    case "credit-used":
+    case "bad-credit":
+      return "errorCredit";
     case "order-not-yours":
       return "errorOrderNotYours";
     case "not-tester":
@@ -247,4 +259,67 @@ export function validateJackpot(videoComp, packComp) {
   if (!videoComp || !packComp) return "incomplete";
   if (videoComp === packComp) return "same";
   return null;
+}
+
+/* ── spin credits (referral and admin grants) ───────────────────────────── */
+
+/**
+ * The customer's spin credits, oldest first: { id, reason, usedAt, createdAt,
+ * note, grantedBy }. Read-only here (only the functions write them). `strict`
+ * rethrows a failed read; otherwise it answers "none".
+ */
+export async function fetchCredits(uid, { strict = false } = {}) {
+  if (!uid) return [];
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "spinCredits"));
+    return snap.docs
+      .map((d) => {
+        const x = d.data();
+        return {
+          id: d.id,
+          reason: x.reason || "",
+          usedAt: toMillis(x.usedAt),
+          createdAt: toMillis(x.createdAt),
+          note: x.note || "",
+          grantedBy: x.grantedBy || "",
+          grantId: x.grantId || "",
+        };
+      })
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  } catch (err) {
+    if (strict) throw err;
+    console.warn("Could not read spin credits:", err?.code || err);
+    return [];
+  }
+}
+
+/** Credits that can still be spent: unused, and only while the wheel is open (they end with it). */
+export const spendableCredits = (credits, now = new Date()) =>
+  wheelOpen(now) ? (credits || []).filter((c) => !c.usedAt) : [];
+
+/** The customer's own referral code, created on first ask. Rejects with err.code "no-orders" when they have no order yet. */
+export async function getReferralCode() {
+  try {
+    return (await callGetReferralCode()).data.code;
+  } catch (e) {
+    throw callError(e);
+  }
+}
+
+/** The admin, right after marking a deposit paid: credit the referrer if the order qualifies. Resolves { ok, granted, reason? }. */
+export async function grantReferral(orderId) {
+  try {
+    return (await callGrantReferral({ orderId })).data;
+  } catch (e) {
+    throw callError(e);
+  }
+}
+
+/** The admin gives a customer `count` (1 to 10) extra spins, with a note. Rejects with err.code bad-count | note-required | no-orders | wheel-ended | not-admin. */
+export async function grantSpins(uid, count, note) {
+  try {
+    return (await callGrantSpins({ uid, count, note })).data;
+  } catch (e) {
+    throw callError(e);
+  }
 }

@@ -7,7 +7,10 @@
    dark themes (html[data-theme="dark"]). The SVG reads the same tokens.
    Text tokens (--pz-body, --pz-fine, --pz-accent) are chosen for WCAG AA on
    --pz-bg in both themes; --pz-camel is for hairlines and ornament only. */
-.prize-page {
+/* .prize-scope carries ONLY the tokens, for the wheel and its popups when they
+   appear outside /prize (the home page, the "wheel is waiting" popup). */
+.prize-page,
+.prize-scope {
   --pz-bg:      #F5F1EA;
   --pz-surface: #FDFAF5;
   --pz-ink:     #2C1E12;
@@ -34,6 +37,9 @@
 
   --pz-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
+}
+
+.prize-page {
   background: var(--pz-bg);
   min-height: 100dvh;
   padding: 28px 20px 80px;
@@ -95,7 +101,8 @@
 /* Dark is not the same picture dimmed. Rim and segments move to warm browns,
    and the hairlines that separate them get LIGHTER: on a dark ground a dark
    line is a gap. */
-html[data-theme="dark"] .prize-page {
+html[data-theme="dark"] .prize-page,
+html[data-theme="dark"] .prize-scope {
   --pz-bg:      #171310;
   --pz-surface: #211B15;
   --pz-ink:     #EDE6DC;
@@ -468,6 +475,10 @@ html[data-theme="dark"] .prize-hub .prize-logo-dark { visibility: visible; }
   animation: rise .5s var(--pz-ease-out) both;
 }
 .prize-modal-close { margin-top: 22px; }
+/* Above the "wheel is waiting" popup and the floating buttons (1300), below
+   nothing else the site draws except the accessibility overlays. */
+.prize-modal-top { z-index: 2010; }
+.prize-scope { font-family: Arial, sans-serif; }
 @keyframes prize-modal-fade {
   from { opacity: 0; }
   to   { opacity: 1; }

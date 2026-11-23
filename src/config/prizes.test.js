@@ -6,10 +6,9 @@
 // The rules of the wheel themselves (the draw, who may spin, who may redeem) are
 // tested where they live: functions/test/*.test.js (run `cd functions && npm test`).
 import {
-  PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALID_UNTIL, FUNCTIONS_REGION,
+  PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALIDITY_DAYS, REFERRAL_CREDIT_CAP, FUNCTIONS_REGION,
   wheelOpen, isExpired, israelDay, isCapped,
 } from "./prizes";
-import { PRIZE_WHEEL_UNTIL as FEATURE_UNTIL, PRIZE_VALID_UNTIL as FEATURE_VALID } from "./features";
 
 const source = require("../../api/_prizes.js");
 const fn = require("../../functions/prizes.js");
@@ -19,7 +18,8 @@ test("the browser copy matches the source (api/_prizes.js) on everything", () =>
   expect(PRIZES).toEqual(source.PRIZES);
   expect(TOTAL_WEIGHT).toBe(source.TOTAL_WEIGHT);
   expect(PRIZE_WHEEL_UNTIL).toBe(source.PRIZE_WHEEL_UNTIL);
-  expect(PRIZE_VALID_UNTIL).toBe(source.PRIZE_VALID_UNTIL);
+  expect(PRIZE_VALIDITY_DAYS).toBe(source.PRIZE_VALIDITY_DAYS);
+  expect(REFERRAL_CREDIT_CAP).toBe(source.REFERRAL_CREDIT_CAP);
   expect(FUNCTIONS_REGION).toBe(source.FUNCTIONS_REGION);
 });
 
@@ -27,13 +27,15 @@ test("the Cloud Functions copy (functions/prizes.js) matches the source on every
   expect(fn.PRIZES).toEqual(source.PRIZES);
   expect(fn.TOTAL_WEIGHT).toBe(source.TOTAL_WEIGHT);
   expect(fn.PRIZE_WHEEL_UNTIL).toBe(source.PRIZE_WHEEL_UNTIL);
-  expect(fn.PRIZE_VALID_UNTIL).toBe(source.PRIZE_VALID_UNTIL);
+  expect(fn.PRIZE_VALIDITY_DAYS).toBe(source.PRIZE_VALIDITY_DAYS);
+  expect(fn.REFERRAL_CREDIT_CAP).toBe(source.REFERRAL_CREDIT_CAP);
   expect(fn.FUNCTIONS_REGION).toBe(source.FUNCTIONS_REGION);
 });
 
-test("the dates in src/config/features.js are the same ones", () => {
-  expect(FEATURE_UNTIL).toBe(source.PRIZE_WHEEL_UNTIL);
-  expect(FEATURE_VALID).toBe(source.PRIZE_VALID_UNTIL);
+test("the end date and the validity are 31.12.2026 and 100 days, in one place", () => {
+  expect(source.PRIZE_WHEEL_UNTIL).toBe("2026-12-31");
+  expect(source.PRIZE_VALIDITY_DAYS).toBe(100);
+  expect(source.REFERRAL_CREDIT_CAP).toBe(5);
 });
 
 test("weights add up to the total", () => {
