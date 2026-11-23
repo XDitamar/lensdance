@@ -23,6 +23,8 @@ import {
 import { detectCountry } from "../hooks/useGeoPrice";
 import { notifyNewRegistration } from "../lib/notify";
 import PrizeCodeApply from "../components/PrizeCodeApply";
+import ReferralApply from "../components/ReferralApply";
+import { clearRef } from "../lib/referral";
 import { getWhatsAppInternational } from "../config/contact";
 import { PRIZE_WHEEL } from "../config/features";
 import { PRIZE_WHEEL_UNTIL, dmy, wheelOpen } from "../config/prizes";
@@ -94,9 +96,16 @@ export default function CompetitionPage() {
   const [appliedPrize, setAppliedPrize] = useState(null);
   // Codes already written on this customer's other orders: one prize, one order.
   const [myPrizeCodes, setMyPrizeCodes] = useState([]);
+  /* The code of the friend who sent this customer here (the ?ref= link, or typed).
+     A HINT written on the registration as `referredBy`: grantReferral re-checks
+     everything on the server when the admin marks the deposit paid. Only a NEW
+     customer can be referred, so the control waits for the list of their own
+     sign-ups and stays hidden when there already is one. */
+  const [referredBy, setReferredBy] = useState(null);
+  const [regsLoaded, setRegsLoaded] = useState(false);
 
   useEffect(() => {
-    if (!user?.uid) { setMyTitles(new Set()); setLastReg(null); setMyPrizeCodes([]); return undefined; }
+    if (!user?.uid) { setMyTitles(new Set()); setLastReg(null); setMyPrizeCodes([]); setRegsLoaded(false); return undefined; }
     let alive = true;
     fetchMyRegistrations(user.uid)
       .then((rows) => {
@@ -104,6 +113,7 @@ export default function CompetitionPage() {
         setMyTitles(new Set(rows.map((r) => r.competitionTitle).filter(Boolean)));
         setLastReg(rows[0] || null); // newest first
         setMyPrizeCodes(rows.map((r) => r.prizeCode).filter(Boolean));
+        setRegsLoaded(true);
       })
       .catch((e) => console.warn("Could not load my registrations:", e?.code || e));
     return () => { alive = false; };
@@ -397,6 +407,8 @@ export default function CompetitionPage() {
         competitionCountry: chosenComp?.country || null,
         // Only when a code was applied, so every other sign-up is stored exactly as before.
         ...(appliedPrize ? { prizeCode: appliedPrize.code } : {}),
+        // Only when the customer came through a friend, so every other sign-up is stored exactly as before.
+        ...(referredBy ? { referredBy } : {}),
         userId: user?.uid || null,
         userEmail: user?.email || null,
         userName: user?.displayName || null,
@@ -404,6 +416,7 @@ export default function CompetitionPage() {
       });
       setOrderId(created.id);
       setSubmitted(true);
+      if (referredBy) clearRef(); // used: the next sign-up starts clean
 
       /* Ping Alina's phone. Deliberately after setSubmitted and deliberately
          not awaited: the rider's confirmation must not wait on Telegram, and
@@ -935,6 +948,9 @@ export default function CompetitionPage() {
             button. See PrizeCodeApply for what it does and does not do. */}
         {PRIZE_WHEEL && user?.uid && (
           <PrizeCodeApply user={user} attachedCodes={myPrizeCodes} onChange={setAppliedPrize} />
+        )}
+        {PRIZE_WHEEL && user?.uid && regsLoaded && !lastReg && (
+          <ReferralApply onChange={setReferredBy} />
         )}
 
         {/* Contact */}
