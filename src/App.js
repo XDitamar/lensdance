@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Header from "./components/Header";
 import { getMainGalleryItems } from "./lib/galleryCache";
+import { captureRef } from "./lib/referral";
 
 // 🆕 (these were already in your file)
 import GoogleTranslateLoader from "./components/GoogleTranslateLoader";
@@ -12,6 +13,7 @@ import FloatingWhatsApp from "./components/FloatingWhatsApp";
 import AccessibilityWidget from "./components/AccessibilityWidget";
 import AdminCountryButton from "./components/AdminCountryButton";
 import MaintenanceGate from "./components/MaintenanceGate";
+import WheelWaitingPopup from "./components/WheelWaitingPopup";
 
 // Pages
 import HomePage from "./pages/HomePage";
@@ -56,6 +58,12 @@ export default function App() {
     getMainGalleryItems().catch(() => {});
   }, []);
 
+  // A friend's referral link (/register?ref=FR-XXXXXX): remember the code, since
+  // the visitor may have to log in or sign up before the form. A hint only.
+  useEffect(() => {
+    captureRef(window.location.search);
+  }, []);
+
   return (
     // Shows the "under " screen instead of the site when
     // REACT_APP_MAINTENANCE=1 — never on localhost, never for the admin.
@@ -69,6 +77,8 @@ export default function App() {
       <AccessibilityWidget />
       {/* Renders nothing unless the signed-in user is the admin. */}
       <AdminCountryButton />
+      {/* "The wheel is waiting": only for a signed-in customer with a spin, once per visit. */}
+      <WheelWaitingPopup />
 
       <Routes>
         {/* Public routes */}

@@ -1,0 +1,63 @@
+/* src/components/HomeWheelBand.css
+   The "spin and win a gift" band on the home page, and the popup that holds the
+   wheel. It borrows the wheel's tokens (.prize-scope), so it follows the site's
+   light and dark themes. Mobile first: a column with 44px+ targets. The side
+   margin on a phone is 36px so nothing sits under the floating buttons (access-
+   ibility, WhatsApp, translate) tucked on the left edge. */
+
+.hwb {
+  box-sizing: border-box;
+  width: calc(100% - 72px);
+  max-width: 760px;
+  margin: 36px auto;
+}
+.hwb-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 20px 18px;
+  background: var(--pz-surface);
+  border: 1px solid var(--pz-line);
+  text-align: center;
+}
+.hwb-mark { flex: none; }
+.hwb-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--pz-ink);
+}
+.hwb-sub { margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: var(--pz-body); }
+.hwb-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; width: 100%; }
+.hwb-btn { min-width: 160px; box-sizing: border-box; }
+.hwb-until { margin: 6px 0 0; font-size: 12px; color: var(--pz-fine); }
+
+@media (min-width: 720px) {
+  .hwb { width: calc(100% - 96px); }
+  .hwb-inner { flex-direction: row; text-align: start; gap: 22px; padding: 22px 28px; flex-wrap: wrap; }
+  .hwb-text { flex: 1 1 220px; }
+  .hwb-actions { width: auto; margin-top: 0; }
+  .hwb-until { flex-basis: 100%; text-align: center; margin: 0; }
+}
+@media (max-width: 480px) {
+  .hwb-btn { width: 100%; }
+}
+
+/* ── The wheel in a popup ──────────────────────────────────────────────── */
+.prize-scope { --pz-wheel: min(calc(100vw - 96px), 340px); }
+.hwb-card { max-width: 420px; padding: 26px 18px 22px; }
+.hwb-wheel { display: flex; flex-direction: column; align-items: center; }
+.hwb-wheel .prize-peek { min-height: 3.6em; }
+.hwb-spin, .hwb-close { display: block; margin: 10px auto 0; width: 100%; max-width: 260px; box-sizing: border-box; }
+.hwb-close { border-color: transparent; }
+@media (max-height: 640px) {
+  .prize-scope { --pz-wheel: min(calc(100vw - 96px), 260px); }
+}
+
+/* ── "The wheel is waiting" popup ──────────────────────────────────────── */
+.wwp .prize-modal-card { max-width: 360px; }
+.wwp-body { margin: 6px 0 20px; font-size: 14px; line-height: 1.7; color: var(--pz-body); }
+.wwp .prize-btn { display: block; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.wwp-later { margin-top: 10px !important; border-color: transparent; }

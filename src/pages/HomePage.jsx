@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useGeoPrice } from "../hooks/useGeoPrice";
 import { getWhatsAppInternational } from "../config/contact";
 import QuoteRequestModal from "../components/QuoteRequestModal";
+import HomeWheelBand from "../components/HomeWheelBand";
 import { bookingPath, sessionById } from "../lib/sessions";
 import "./homepage.css";
 
@@ -92,6 +93,9 @@ export default function HomePage() {
           <Link to="/gallery" className="cta-button">{t("home.heroCta")}</Link>
         </div>
       </div>
+
+      {/* ── SPIN AND WIN: the prize wheel, for signed-in customers with a spin ── */}
+      <HomeWheelBand />
 
       {/* ── PORTFOLIO DIVIDER ── */}
       {/* ANIM-5: divider draw-in (class "reveal") */}
