@@ -12,7 +12,7 @@ import { fetchCompetitions } from "../lib/competitions";
 import AdminCompetitionsPanel from "../components/AdminCompetitionsPanel";
 import { PRIZE_WHEEL } from "../config/features";
 import PrizeAdminPanel from "../components/PrizeAdminPanel";
-import { toMillis } from "../lib/rewards";
+import { grantReferral, toMillis } from "../lib/rewards";
 import { useGeoPrice } from "../hooks/useGeoPrice";
 
 export default function AdminRegistrationsPage() {
@@ -27,6 +27,8 @@ export default function AdminRegistrationsPage() {
      name or a publishing permission can't be rewritten after the fact. */
   const [saving, setSaving] = useState(null);
   const [saveError, setSaveError] = useState("");
+  /* One line after marking a deposit paid when it earned the referrer a spin. */
+  const [referralNote, setReferralNote] = useState("");
 
   /* "Send me the roster": asks the server to build the competition's
      spreadsheet and put it in Alina's Telegram. The same file is sent
@@ -77,7 +79,21 @@ export default function AdminRegistrationsPage() {
 
       /* The deposit mark no longer credits a spin: a spin comes with the order
          itself. What this mark does now is make the order one a prize can be
-         REDEEMED on (the prize panel below checks it, server side). */
+         REDEEMED on (the prize panel below checks it, server side).
+
+         It is also the moment a referral is earned: when this order came
+         through a friend's link, the grantReferral function (admin only, every
+         check on the server, safe to call twice) credits that friend a spin.
+         Best effort: a failure here must never undo or hide the deposit mark. */
+      setReferralNote("");
+      if (next && PRIZE_WHEEL && !reg.__session && reg.referredBy) {
+        try {
+          const r = await grantReferral(reg.id);
+          if (r?.granted) setReferralNote(t("registrations.referralGranted"));
+        } catch (err) {
+          console.warn("Referral credit not granted:", err?.code || err?.message || err);
+        }
+      }
     } catch (e) {
       setSaveError(t("registrations.updateFailed", { detail: e?.code || e?.message || "" }));
     } finally {
@@ -514,6 +530,14 @@ export default function AdminRegistrationsPage() {
                 ? (selectedSession ? prices[selectedSession]?.title : t("registrations.allSessions"))
                 : (selected || t("registrations.pick"))}
             </h1>
+            {referralNote && (
+              <div role="status" style={{
+                background: "#F2F7EA", border: "1px solid #C0DD97", color: "#2F5A0E",
+                padding: "8px 12px", fontFamily: "Arial,sans-serif", fontSize: 11, marginBottom: 10,
+              }}>
+                {referralNote}
+              </div>
+            )}
             {saveError && (
               <div style={{
                 background: "#FFF0EE", border: "1px solid #E8C4BC", color: "#8A2A1F",
@@ -673,6 +697,10 @@ export default function AdminRegistrationsPage() {
                           so an automatic translation never touches the code. */}
                       {r.prizeCode && (
                         <span translate="no" style={tagStyle("#F5F0E8", "#7D5A44")}>🎁 {r.prizeCode}</span>
+                      )}
+                      {/* The friend's referral code this customer came through (a hint; the credit is granted by the server when the deposit is marked paid). */}
+                      {r.referredBy && (
+                        <span translate="no" style={tagStyle("#F5F0E8", "#7D5A44")}>👥 {r.referredBy}</span>
                       )}
                       {/* Deposit state, and the control to change it, in one
                           place — she is usually looking at this list while the

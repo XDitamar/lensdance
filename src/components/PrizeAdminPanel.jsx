@@ -16,7 +16,7 @@
 
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fetchRewards, redeemPrize, undoRedeem } from "../lib/rewards";
+import { fetchCredits, fetchRewards, grantSpins, redeemPrize, spendableCredits, undoRedeem } from "../lib/rewards";
 import { checkPrize, checkTarget } from "../lib/prizeRules";
 import { dmy, prizeById } from "../config/prizes";
 
@@ -33,13 +33,16 @@ export default function PrizeAdminPanel({ uid, orders }) {
   const [loadError, setLoadError] = useState("");
   const [choice, setChoice] = useState({});     // prize order id -> chosen order id
   const [busy, setBusy] = useState(null);
-  const [problem, setProblem] = useState({});   // prize order id -> message
+  const [problem, setProblem] = useState({});   // prize doc id -> message
+  /* "Give spins": closed -> form -> one confirmation step -> done. */
+  const [give, setGive] = useState({ open: false, count: 1, note: "", confirming: false, busy: false, message: "", error: "" });
 
   // Loaded on first open, not for every row of a long list.
   const load = async () => {
     if (data) return;
     try {
-      setData(await fetchRewards(uid, { strict: true }));
+      const [rewards, credits] = await Promise.all([fetchRewards(uid, { strict: true }), fetchCredits(uid, { strict: true })]);
+      setData({ ...rewards, credits });
       setLoadError("");
     } catch (e) {
       setLoadError(t("common.errorWithCode", { detail: e?.code || e?.message || "" }));
@@ -82,24 +85,24 @@ export default function PrizeAdminPanel({ uid, orders }) {
     const asked = requestedOrder(p);
     return asked && eligibleOrders(p).some((o) => o.id === asked.id) ? asked.id : "";
   };
-  const chosen = (p) => choice[p.orderId] ?? preselect(p);
+  const chosen = (p) => choice[p.docId] ?? preselect(p);
 
   const fail = (p, e) =>
     setProblem((m) => ({
       ...m,
-      [p.orderId]: reasonText(e?.code) || t("common.errorWithCode", { detail: e?.code || e?.message || "" }),
+      [p.docId]: reasonText(e?.code) || t("common.errorWithCode", { detail: e?.code || e?.message || "" }),
     }));
 
   const redeem = async (p) => {
     const onOrderId = chosen(p);
     if (!onOrderId) return;
-    setBusy(p.orderId);
-    setProblem((m) => ({ ...m, [p.orderId]: "" }));
+    setBusy(p.docId);
+    setProblem((m) => ({ ...m, [p.docId]: "" }));
     try {
-      await redeemPrize(uid, p.orderId, onOrderId);
+      await redeemPrize(uid, p.docId, onOrderId);
       setData((d) => ({
         ...d,
-        prizes: d.prizes.map((x) => (x.orderId === p.orderId ? { ...x, redeemed: { at: Date.now(), orderId: onOrderId, by: "admin" } } : x)),
+        prizes: d.prizes.map((x) => (x.docId === p.docId ? { ...x, redeemed: { at: Date.now(), orderId: onOrderId, by: "admin" } } : x)),
       }));
     } catch (e) {
       fail(p, e);
@@ -109,16 +112,43 @@ export default function PrizeAdminPanel({ uid, orders }) {
   };
 
   const undo = async (p) => {
-    setBusy(p.orderId);
+    setBusy(p.docId);
     try {
-      await undoRedeem(uid, p.orderId);
-      setData((d) => ({ ...d, prizes: d.prizes.map((x) => (x.orderId === p.orderId ? { ...x, redeemed: null } : x)) }));
+      await undoRedeem(uid, p.docId);
+      setData((d) => ({ ...d, prizes: d.prizes.map((x) => (x.docId === p.docId ? { ...x, redeemed: null } : x)) }));
     } catch (e) {
       fail(p, e);
     } finally {
       setBusy(null);
     }
   };
+
+  const GIVE_ERRORS = {
+    "bad-count": "admin.spins.errCount",
+    "note-required": "admin.spins.errNote",
+    "no-orders": "admin.spins.errNoOrders",
+    "wheel-ended": "admin.spins.errEnded",
+    "not-admin": "admin.spins.errAdmin",
+  };
+  const setG = (patch) => setGive((g) => ({ ...g, ...patch }));
+  /* The form -> the confirmation. Nothing is sent until the confirmation. */
+  const reviewGive = () => {
+    if (!give.note.trim()) { setG({ error: t("admin.spins.errNote") }); return; }
+    setG({ error: "", message: "", confirming: true });
+  };
+  const sendGive = async () => {
+    setG({ busy: true, error: "" });
+    try {
+      await grantSpins(uid, give.count, give.note.trim());
+      const credits = await fetchCredits(uid);
+      setData((d) => ({ ...d, credits }));
+      setGive({ open: false, count: 1, note: "", confirming: false, busy: false, message: t("admin.spins.done", { count: give.count }), error: "" });
+    } catch (e) {
+      const key = GIVE_ERRORS[e?.code];
+      setG({ busy: false, confirming: false, error: key ? t(key) : t("common.errorWithCode", { detail: e?.code || e?.message || "" }) });
+    }
+  };
+  const reasonLabel = (c) => (c.reason === "referral" ? t("admin.spins.reasonReferral") : t("admin.spins.reasonAdmin"));
 
   const rows = data ? [...data.prizes].sort((a, b) => (a.issuedAt || 0) - (b.issuedAt || 0)) : [];
 
@@ -141,14 +171,14 @@ export default function PrizeAdminPanel({ uid, orders }) {
           const asked = requestedOrder(p);
 
           return (
-            <div key={p.orderId} style={{ borderTop: "1px solid #F1ECE3", padding: "10px 0", ...(asked && !p.redeemed ? { background: "#FFF8EA" } : null) }}>
+            <div key={p.docId} style={{ borderTop: "1px solid #F1ECE3", padding: "10px 0", ...(asked && !p.redeemed ? { background: "#FFF8EA" } : null) }}>
               <div>
                 <strong>{prizeById(p.prizeId)?.label || p.prizeId}</strong>
                 <span style={{ ...muted, marginInlineStart: 8, letterSpacing: ".08em" }}>{p.code}</span>
               </div>
 
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 3 }}>
-                <span style={muted}>{t("admin.prizeWonOn", { order: orderName(p.orderId) })}</span>
+                <span style={muted}>{p.creditId ? t("admin.prizeWonByCredit") : t("admin.prizeWonOn", { order: orderName(p.orderId) })}</span>
                 {p.validUntil && (
                   <span style={{ color: reason === "expired" ? "#8A2A1F" : "#6A5A50" }}>
                     {t("admin.prizeValidUntil", { date: dmy(p.validUntil) })}
@@ -194,7 +224,7 @@ export default function PrizeAdminPanel({ uid, orders }) {
                       date: new Date(p.redeemed.at || Date.now()).toLocaleDateString("en-GB"),
                     })}
                   </span>
-                  <button className="filter-button" disabled={busy === p.orderId} onClick={() => undo(p)}>
+                  <button className="filter-button" disabled={busy === p.docId} onClick={() => undo(p)}>
                     {t("admin.prizeUndoRedeemed")}
                   </button>
                 </div>
@@ -208,7 +238,7 @@ export default function PrizeAdminPanel({ uid, orders }) {
                         {t("admin.prizeRedeemOn")}{" "}
                         <select
                           value={chosen(p)}
-                          onChange={(e) => setChoice((c) => ({ ...c, [p.orderId]: e.target.value }))}
+                          onChange={(e) => setChoice((c) => ({ ...c, [p.docId]: e.target.value }))}
                           style={{ padding: "5px 6px", border: "1px solid #D7C9B8", fontSize: 12.5 }}
                         >
                           <option value="">{t("admin.prizeChooseOrder")}</option>
@@ -217,20 +247,91 @@ export default function PrizeAdminPanel({ uid, orders }) {
                       </label>
                       <button
                         className="filter-button"
-                        disabled={!chosen(p) || busy === p.orderId}
+                        disabled={!chosen(p) || busy === p.docId}
                         style={{ opacity: !chosen(p) ? 0.5 : 1 }}
                         onClick={() => redeem(p)}
                       >
-                        {busy === p.orderId ? t("admin.prizeChecking") : t("admin.prizeMarkRedeemed")}
+                        {busy === p.docId ? t("admin.prizeChecking") : t("admin.prizeMarkRedeemed")}
                       </button>
                     </>
                   )}
                 </div>
               ) : null}
-              {problem[p.orderId] && <div style={{ color: "#8A2A1F", marginTop: 4 }}>{problem[p.orderId]}</div>}
+              {problem[p.docId] && <div style={{ color: "#8A2A1F", marginTop: 4 }}>{problem[p.docId]}</div>}
             </div>
           );
         })
+      )}
+
+      {data && !loadError && (
+        <div style={{ borderTop: "1px solid #EDE8DF", marginTop: 12, paddingTop: 10 }}>
+          <strong>{t("admin.spins.title")}</strong>
+          <div style={muted}>{t("admin.spins.unused", { count: spendableCredits(data.credits || []).length })}</div>
+
+          {give.message && <div style={{ color: "#3F6B22", marginTop: 6 }}>{give.message}</div>}
+          {give.error && <div style={{ color: "#8A2A1F", marginTop: 6 }}>{give.error}</div>}
+
+          {!give.open ? (
+            <button className="filter-button" style={{ marginTop: 8 }} onClick={() => setG({ open: true, message: "", error: "" })}>
+              {t("admin.spins.give")}
+            </button>
+          ) : give.confirming ? (
+            <div style={{ marginTop: 8, padding: 10, background: "#FFF8EA", border: "1px solid #EAD7BC" }}>
+              <div style={{ fontWeight: 600 }}>{t("admin.spins.confirm", { count: give.count })}</div>
+              <div style={{ ...muted, marginTop: 4 }}>{t("admin.spins.reason")}: {give.note.trim()}</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                <button className="filter-button" disabled={give.busy} onClick={sendGive}>
+                  {give.busy ? t("admin.prizeChecking") : t("admin.spins.confirmYes")}
+                </button>
+                <button className="filter-button" disabled={give.busy} onClick={() => setG({ confirming: false })}>
+                  {t("admin.spins.back")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ marginTop: 8, display: "grid", gap: 8, maxWidth: 360 }}>
+              <label style={muted}>
+                {t("admin.spins.howMany")}{" "}
+                <select
+                  value={give.count}
+                  onChange={(e) => setG({ count: Number(e.target.value) })}
+                  style={{ padding: "5px 6px", border: "1px solid #D7C9B8", fontSize: 12.5 }}
+                >
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <label style={muted}>
+                {t("admin.spins.reason")}
+                <input
+                  type="text"
+                  value={give.note}
+                  maxLength={200}
+                  placeholder={t("admin.spins.reasonPlaceholder")}
+                  onChange={(e) => setG({ note: e.target.value })}
+                  style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 3, padding: "6px 8px", border: "1px solid #D7C9B8", fontSize: 13 }}
+                />
+              </label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="filter-button" onClick={reviewGive}>{t("admin.spins.continue")}</button>
+                <button className="filter-button" onClick={() => setG({ open: false, error: "" })}>{t("common.cancel")}</button>
+              </div>
+            </div>
+          )}
+
+          {(data.credits || []).length > 0 && (
+            <details style={{ marginTop: 10 }}>
+              <summary style={{ cursor: "pointer", ...muted }}>{t("admin.spins.history")}</summary>
+              <ul style={{ margin: "6px 0 0", paddingInlineStart: 18 }}>
+                {[...data.credits].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map((c) => (
+                  <li key={c.id}>
+                    {c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-GB") : ""} · {reasonLabel(c)}
+                    {c.note ? ` · ${c.note}` : ""} · {c.usedAt ? t("admin.spins.used") : t("admin.spins.waiting")}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
     </details>
   );
