@@ -13,7 +13,7 @@
 // A document in that path is genuine by construction.
 
 const crypto = require("crypto");
-const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALID_UNTIL } = require("../prizes");
+const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALIDITY_DAYS } = require("../prizes");
 
 /** No 0/O/1/I: the code gets read aloud and typed from a screenshot. */
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -35,6 +35,19 @@ const wheelOpen = (now = new Date()) => israelDay(now) <= PRIZE_WHEEL_UNTIL;
 
 /** Has a prize that was valid until `validUntil` run out? No date counts as run out. */
 const isExpired = (validUntil, now = new Date()) => !validUntil || israelDay(now) > validUntil;
+
+/** "YYYY-MM-DD" plus `n` calendar days. Plain date arithmetic in UTC, so no clock change can move it. */
+function addDays(isoDay, n) {
+  const [y, m, d] = isoDay.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * Until when is a prize won at `now` valid? The Israel calendar day of the win
+ * plus PRIZE_VALIDITY_DAYS, as "YYYY-MM-DD". isExpired() compares Israel days,
+ * so the prize is usable through that whole last day (end of day, Israel time).
+ */
+const prizeValidUntil = (now = new Date()) => addDays(israelDay(now), PRIZE_VALIDITY_DAYS);
 
 /* ── the draw ────────────────────────────────────────────────────────────── */
 
@@ -78,7 +91,52 @@ function checkSpinOrder({ uid, order }) {
   return null;
 }
 
+/**
+ * `credit` = the spin credit document, or null when there is none. Null means a
+ * spin may go ahead; otherwise credit-not-found | credit-used. (Whether the wheel
+ * is still open is checked separately with wheelOpen.)
+ */
+function checkSpinCredit({ credit }) {
+  if (!credit) return "credit-not-found";
+  if (credit.usedAt) return "credit-used";
+  return null;
+}
+
+/** A referral credit's id: the same friend always maps to the same id, which is what makes a grant idempotent. */
+const referralCreditId = (friendUid) => `CR${crypto.createHash("sha1").update(`ref:${friendUid}`).digest("hex").slice(0, 18)}`;
+
+/** A customer's referral code: "FR-" and six characters of CODE_ALPHABET. */
+function makeReferralCode(randomInt = crypto.randomInt) {
+  let out = "";
+  for (let i = 0; i < 6; i += 1) out += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return `FR-${out}`;
+}
+
+/** What was typed or stored as a referral code -> "FR-XXXXXX", or null when it cannot be one. */
+function normaliseReferralCode(raw) {
+  if (typeof raw !== "string" || raw.length > 40) return null;
+  const sq = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const body = sq.length === 8 && sq.startsWith("FR") ? sq.slice(2) : sq;
+  return /^[A-HJ-NP-Z2-9]{6}$/.test(body) ? `FR-${body}` : null;
+}
+
+/** A fresh credit id (admin grants): "CR" and 18 letters / digits. */
+function randomCreditId(randomInt = crypto.randomInt) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let out = "CR";
+  for (let i = 0; i < 18; i += 1) out += chars[randomInt(chars.length)];
+  return out;
+}
+
 /* ── may this prize be redeemed? ─────────────────────────────────────────── */
+
+/**
+ * A prize's identity: its document id (the order id for a prize won by order, the
+ * credit id for one won by credit). A prize won by credit keeps `orderId` pointing
+ * at its SOURCE order, so two prizes can share an orderId: compare by this.
+ * Rows read from Firestore carry `docId` (the handlers add it); old ones fall back.
+ */
+const docId = (p) => p.docId || p.orderId;
 
 /**
  * The prize itself, before any order is chosen (this is also what the admin
@@ -96,8 +154,8 @@ function checkPrize({ prize, allPrizes, now = new Date() }) {
   if (isCapped(prize.prizeId)) {
     const capped = (allPrizes || [])
       .filter((p) => isCapped(p.prizeId))
-      .sort((a, b) => a.issuedAt - b.issuedAt || String(a.orderId).localeCompare(String(b.orderId)));
-    if (capped.length && capped[0].orderId !== prize.orderId) return "capped-limit";
+      .sort((a, b) => a.issuedAt - b.issuedAt || String(docId(a)).localeCompare(String(docId(b))));
+    if (capped.length && docId(capped[0]) !== docId(prize)) return "capped-limit";
   }
   return null;
 }
@@ -208,7 +266,9 @@ function cleanExtra(prizeId, extra) {
 }
 
 module.exports = {
-  PRIZE_VALID_UNTIL,
+  addDays,
+  prizeValidUntil,
+  docId,
   israelDay,
   wheelOpen,
   isExpired,
@@ -217,6 +277,11 @@ module.exports = {
   prizeById,
   isCapped,
   checkSpinOrder,
+  checkSpinCredit,
+  referralCreditId,
+  makeReferralCode,
+  normaliseReferralCode,
+  randomCreditId,
   checkPrize,
   checkTarget,
   checkRedeem,

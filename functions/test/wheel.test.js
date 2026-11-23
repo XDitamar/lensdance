@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
 const W = require("../lib/wheel");
-const { PRIZES, TOTAL_WEIGHT, PRIZE_VALID_UNTIL } = require("../prizes");
+const { PRIZES, TOTAL_WEIGHT, PRIZE_VALIDITY_DAYS, PRIZE_WHEEL_UNTIL } = require("../prizes");
 
 const NOW = new Date("2026-11-01T10:00:00Z");
 
@@ -149,7 +149,7 @@ test("cleanExtra keeps only the fields it knows and trims them", () => {
 
 test("the table the rules read is the generated one", () => {
   assert.equal(PRIZES.length, 11);
-  assert.equal(PRIZE_VALID_UNTIL, W.PRIZE_VALID_UNTIL);
+  assert.equal(PRIZE_VALIDITY_DAYS, 100);
   assert.ok(crypto.randomInt);
 });
 
@@ -177,4 +177,77 @@ test("codeReason maps the rule reasons to what the form says", () => {
   assert.equal(W.codeReason("already-redeemed"), "redeemed");
   assert.equal(W.codeReason("expired"), "expired");
   assert.equal(W.codeReason("capped-limit"), "capped-limit");
+});
+
+/* ── a prize is valid for 100 days from the day it is won ───────────────── */
+
+test("prizeValidUntil: the day of the win plus exactly 100 days", () => {
+  assert.equal(W.prizeValidUntil(new Date("2026-11-23T10:00:00Z")), "2027-03-03");
+  assert.equal(W.prizeValidUntil(new Date("2026-12-20T10:00:00Z")), "2027-03-30"); // won 20.12.2026, outlives the wheel
+  assert.ok(W.prizeValidUntil(new Date("2026-12-20T10:00:00Z")) > PRIZE_WHEEL_UNTIL);
+});
+
+test("prizeValidUntil: the win day is the day in ISRAEL, at the edge of midnight", () => {
+  assert.equal(W.prizeValidUntil(new Date("2026-11-23T21:59:00Z")), "2027-03-03"); // 23:59 on the 23rd (UTC+2)
+  assert.equal(W.prizeValidUntil(new Date("2026-11-23T22:01:00Z")), "2027-03-04"); // 00:01 on the 24th
+});
+
+test("prizeValidUntil: unaffected by the October clock change", () => {
+  // Israel ends summer time on Sunday 25.10.2026 (UTC+3 -> UTC+2).
+  assert.equal(W.prizeValidUntil(new Date("2026-10-24T20:59:00Z")), "2027-02-01"); // 23:59 on the 24th
+  assert.equal(W.prizeValidUntil(new Date("2026-10-24T21:00:00Z")), "2027-02-02"); // 00:00 on the 25th
+  assert.equal(W.prizeValidUntil(new Date("2026-10-26T10:00:00Z")), "2027-02-03");
+});
+
+test("a prize is usable through the WHOLE 100th day (end of day, Israel), then expired", () => {
+  const p = prize({ validUntil: "2027-03-03" });
+  assert.equal(W.checkPrize({ prize: p, allPrizes: [p], now: new Date("2027-03-03T21:59:00Z") }), null);
+  assert.equal(W.checkPrize({ prize: p, allPrizes: [p], now: new Date("2027-03-03T22:01:00Z") }), "expired");
+});
+
+test("an expired prize cannot be redeemed, and the target does not matter", () => {
+  const p = prize({ validUntil: "2026-11-22", issuedAt: 1000 });
+  const target = { id: "B", userId: "u1", depositPaid: true, submittedAtMs: 5000 };
+  assert.equal(W.checkRedeem({ uid: "u1", prize: p, allPrizes: [p], target, now: new Date("2026-11-23T10:00:00Z") }), "expired");
+});
+
+test("prizes already stored keep their own validUntil (nothing is recomputed)", () => {
+  const old = prize({ validUntil: "2027-06-30" });
+  assert.equal(W.checkPrize({ prize: old, allPrizes: [old], now: new Date("2027-05-01T10:00:00Z") }), null);
+});
+
+/* ── spin credits ───────────────────────────────────────────────────────── */
+
+test("checkSpinCredit: a credit must exist and be unused", () => {
+  assert.equal(W.checkSpinCredit({ credit: null }), "credit-not-found");
+  assert.equal(W.checkSpinCredit({ credit: { usedAt: new Date() } }), "credit-used");
+  assert.equal(W.checkSpinCredit({ credit: { usedAt: null } }), null);
+});
+
+test("credit ids: 20 alphanumerics starting CR, and a referral id depends only on the friend", () => {
+  const a = W.referralCreditId("friend-uid-1");
+  assert.match(a, /^CR[0-9a-f]{18}$/);
+  assert.equal(a, W.referralCreditId("friend-uid-1"));
+  assert.notEqual(a, W.referralCreditId("friend-uid-2"));
+  assert.match(W.randomCreditId(), /^CR[A-Za-z0-9]{18}$/);
+});
+
+/* ── a credit prize and an order prize that share a source order ────────── */
+
+test("capped rule compares prizes by DOCUMENT, so two capped prizes on one orderId still leave one earliest", () => {
+  const a = { prizeId: "disc-50", orderId: "ORDER", docId: "ORDER", issuedAt: 1000, validUntil: "2027-06-30", redeemed: null };
+  const b = { prizeId: "pack-gift", orderId: "ORDER", docId: "CRaaaaaaaaaaaaaaaaaa", issuedAt: 1000, validUntil: "2027-06-30", redeemed: null, creditId: "CRaaaaaaaaaaaaaaaaaa" };
+  const all = [a, b];
+  const reasons = all.map((p) => W.checkPrize({ prize: p, allPrizes: all, now: NOW }));
+  assert.equal(reasons.filter((r) => r === null).length, 1, JSON.stringify(reasons));
+  assert.equal(reasons.filter((r) => r === "capped-limit").length, 1);
+});
+
+test("a credit prize is never redeemable on its source order, and only on a later paid one", () => {
+  const cp = prize({ orderId: "SRC", docId: "CRaaaaaaaaaaaaaaaaaa", issuedAt: 1000 });
+  const on = (id, submittedAtMs, depositPaid = true) => W.checkTarget({ uid: "u1", prize: cp, target: { id, userId: "u1", depositPaid, submittedAtMs } });
+  assert.equal(on("SRC", 5000), "same-order");
+  assert.equal(on("LATER", 5000, false), "unpaid");
+  assert.equal(on("EARLIER", 500), "not-later");
+  assert.equal(on("LATER", 5000), null);
 });

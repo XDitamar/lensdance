@@ -35,6 +35,31 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- users/{uid}/spinCredits/{creditId}: extra spins ----
+    // One document per spin a customer may still take: earned by bringing a new
+    // friend (reason "referral") or given by the admin (reason "admin"). Spending
+    // one writes a prize under the SAME id in users/{uid}/prizes. Written ONLY by
+    // the Cloud Functions (spin, grantSpins, grantReferral), like the prizes: a
+    // browser can neither mint a spin nor mark one unused again.
+    match /users/{userId}/spinCredits/{creditId} {
+      allow read:  if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow write: if false;
+    }
+
+    // ---- users/{uid}/referral/{doc}: the customer's own referral code ----
+    // Created by the getReferralCode function; the owner reads it to share it.
+    match /users/{userId}/referral/{docId} {
+      allow read:  if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow write: if false;
+    }
+
+    // ---- referralCodes/{code}: code -> customer, for the server's lookup ----
+    // Nobody can read it from a browser (that would let anyone list every
+    // customer's code, or probe codes). Only the functions use it.
+    match /referralCodes/{code} {
+      allow read, write: if false;
+    }
+
     // ---- downloads (per-user download history) ----
     match /downloads/{docId} {
       // Any signed-in user may log a download; only the admin can read them.

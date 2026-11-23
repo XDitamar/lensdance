@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { makeHandlers } = require("../handlers");
-const { PRIZES, PRIZE_VALID_UNTIL } = require("../prizes");
+const { PRIZES, REFERRAL_CREDIT_CAP } = require("../prizes");
 
 const ADMIN = "lensdance29@gmail.com";
 const ORDER_A = "AAAAAAAAAAAAAAAAAAAA";
@@ -26,6 +26,8 @@ function fakeDb(seed = {}) {
     [...store.keys()].filter((k) => k.startsWith(`${col}/`) && !k.slice(col.length + 1).includes("/"));
   const makeCol = (path, filter, max) => ({
     path,
+    filter,
+    max,
     kind: "col",
     where: (field, op, value) => makeCol(path, { field, op, value }, max),
     limit: (n) => makeCol(path, filter, n),
@@ -45,7 +47,12 @@ function fakeDb(seed = {}) {
       const run = queue.then(async () => {
         const writes = [];
         const tx = {
-          get: async (ref) => (ref.kind === "col" ? { docs: kids(ref.path).map(snap) } : snap(ref.path)),
+          get: async (ref) => {
+            if (ref.kind !== "col") return snap(ref.path);
+            let docs = kids(ref.path).map(snap);
+            if (ref.filter) docs = docs.filter((d) => d.data()[ref.filter.field] === ref.filter.value);
+            return { docs, empty: docs.length === 0 };
+          },
           create(ref, data) {
             if (store.has(ref.path) || writes.some((w) => w.path === ref.path)) {
               throw Object.assign(new Error("ALREADY_EXISTS"), { code: 6 });
@@ -97,7 +104,7 @@ test("spin: a customer's order gets a prize, saved once under their own data", a
   const out = await h.spin(asUser("u1", "u1@x.com", { orderId: ORDER_A }));
   assert.match(out.code, /^LD-[A-HJ-NP-Z2-9]{6}$/);
   assert.equal(out.orderId, ORDER_A);
-  assert.equal(out.validUntil, PRIZE_VALID_UNTIL);
+  assert.equal(out.validUntil, "2027-02-09"); // won 1.11.2026 + 100 days
   assert.equal(PRIZES[out.index].id, out.prize.id);
   const saved = db.store.get(`users/u1/prizes/${ORDER_A}`);
   assert.deepEqual(Object.keys(saved).sort(), ["code", "createdAt", "extra", "issuedAt", "label", "orderId", "prizeId", "redeemed", "tier", "validUntil"]);
@@ -157,7 +164,7 @@ test("spin TEST: admin and listed emails only, random prize, code TEST, writes n
   assert.equal(out.test, true);
   assert.equal(out.code, "TEST");
   assert.equal(out.orderId, null);
-  assert.equal(out.validUntil, null);
+  assert.equal(out.validUntil, "2027-02-09"); // a test spin shows the date a real win would get
   assert.equal(PRIZES[out.index].id, out.prize.id);
   await h.spin(asUser("t", "tester@x.com", { test: true }));
   assert.equal(await code(h.spin(asUser("s", "stranger@x.com", { test: true }))), "not-tester");
@@ -348,4 +355,259 @@ test("checkPrizeCode: not signed in is an error, and nothing is written", async 
   const before = JSON.stringify([...db.store.entries()]);
   assert.equal(await code(h.checkPrizeCode({ auth: null, data: { code: "LD-AB23CD" } })), "not-signed-in");
   assert.equal(JSON.stringify([...db.store.entries()]), before);
+});
+
+/* ── 100 days from the day of the win ──────────────────────────────────── */
+
+test("spin by order: validUntil is the day of the win + 100 days (not a fixed date)", async () => {
+  const early = make({ [`registrations/${ORDER_A}`]: order("u1") }, { now: () => new Date("2026-11-01T10:00:00Z") });
+  assert.equal((await early.h.spin(asUser("u1", "u1@x.com", { orderId: ORDER_A }))).validUntil, "2027-02-09");
+  const late = make({ [`registrations/${ORDER_A}`]: order("u1") }, { now: () => new Date("2026-12-20T10:00:00Z") });
+  assert.equal((await late.h.spin(asUser("u1", "u1@x.com", { orderId: ORDER_A }))).validUntil, "2027-03-30"); // outlives the wheel
+});
+
+/* ── spin by credit ────────────────────────────────────────────────────── */
+
+const CR1 = "CRaaaaaaaaaaaaaaaaaa";
+const credit = (over = {}) => ({
+  reason: "admin", sourceOrderId: ORDER_A, sourceIssuedAt: T("2026-10-20T10:00:00Z"), createdAt: 1,
+  usedAt: null, prizeId: null, grantedBy: ADMIN, note: "n", ...over,
+});
+
+test("spin by credit: a prize under the credit's id, pointing at the source order, the credit used up", async () => {
+  const { db, h } = make({ [`registrations/${ORDER_A}`]: order("u1"), [`users/u1/spinCredits/${CR1}`]: credit() });
+  const out = await h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }));
+  assert.equal(out.creditId, CR1);
+  assert.equal(out.orderId, ORDER_A);
+  assert.equal(out.validUntil, "2027-02-09");
+  const saved = db.store.get(`users/u1/prizes/${CR1}`);
+  assert.equal(saved.orderId, ORDER_A);
+  assert.equal(saved.issuedAt, T("2026-10-20T10:00:00Z"));
+  assert.equal(saved.creditId, CR1);
+  assert.ok(db.store.get(`users/u1/spinCredits/${CR1}`).usedAt, "credit is marked used");
+  assert.equal(db.store.has(`users/u1/prizes/${ORDER_A}`), false, "the source ORDER is not marked as spun");
+});
+
+test("spin by credit: retries and double clicks return the same prize, one credit spent", async () => {
+  const { db, h } = make({ [`registrations/${ORDER_A}`]: order("u1"), [`users/u1/spinCredits/${CR1}`]: credit() });
+  const calls = await Promise.all(Array.from({ length: 6 }, () => h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }))));
+  assert.equal(new Set(calls.map((c) => c.code)).size, 1);
+  assert.equal([...db.store.keys()].filter((k) => k.startsWith("users/u1/prizes/")).length, 1);
+});
+
+test("spin by credit: missing, someone else's, malformed", async () => {
+  const { h } = make({ [`users/u2/spinCredits/${CR1}`]: credit() });
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }))), "credit-not-found");
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { creditId: "x" }))), "bad-credit");
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { creditId: 5 }))), "bad-credit");
+  assert.equal(await code(h.spin(asUser(undefined, "", { creditId: CR1 }))), "not-signed-in");
+});
+
+test("spin by credit: a used credit without a prize cannot be spent again", async () => {
+  const { h } = make({ [`users/u1/spinCredits/${CR1}`]: credit({ usedAt: 5, prizeId: "disc-5" }) });
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }))), "credit-used");
+});
+
+test("no spin after 31.12.2026: an order, a credit, and a credit that already exists", async () => {
+  const after = { now: () => new Date("2027-01-01T10:00:00Z") };
+  const { h } = make({ [`registrations/${ORDER_A}`]: order("u1"), [`users/u1/spinCredits/${CR1}`]: credit() }, after);
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }))), "wheel-ended");
+  assert.equal(await code(h.spin(asUser("u1", "u1@x.com", { orderId: ORDER_A }))), "wheel-ended");
+  // the last day still works, in Israel time
+  const last = make({ [`users/u1/spinCredits/${CR1}`]: credit() }, { now: () => new Date("2026-12-31T21:30:00Z") });
+  assert.equal((await last.h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }))).creditId, CR1);
+});
+
+test("a credit prize keeps the redemption rules: never on its source order, only a later paid one", async () => {
+  const seed = {
+    [`registrations/${ORDER_A}`]: order("u1", "2026-10-20T10:00:00Z", true),
+    [`registrations/${ORDER_B}`]: order("u1", "2026-10-25T10:00:00Z", true),
+    [`registrations/${ORDER_C}`]: order("u1", "2026-10-26T10:00:00Z", false),
+    [`users/u1/spinCredits/${CR1}`]: credit(),
+  };
+  const { h } = make(seed);
+  await h.spin(asUser("u1", "u1@x.com", { creditId: CR1 }));
+  const redeem = (onOrderId) => h.redeemPrize(asUser("a", ADMIN, { uid: "u1", orderId: CR1, onOrderId }));
+  assert.equal(await code(redeem(ORDER_A)), "same-order");
+  assert.equal(await code(redeem(ORDER_C)), "unpaid");
+  assert.equal((await redeem(ORDER_B)).ok, true);
+});
+
+test("capped prizes: a credit prize and an order prize on the same source order leave ONE redeemable", async () => {
+  const seed = {
+    [`registrations/${ORDER_A}`]: order("u1", "2026-10-20T10:00:00Z", true),
+    [`registrations/${ORDER_B}`]: order("u1", "2026-10-25T10:00:00Z", true),
+    [`users/u1/prizes/${ORDER_A}`]: prizeDoc({ prizeId: "disc-50", orderId: ORDER_A }),
+    [`users/u1/prizes/${CR1}`]: prizeDoc({ prizeId: "pack-gift", orderId: ORDER_A, creditId: CR1, code: "LD-CAPAB2" }),
+  };
+  const { h } = make(seed);
+  const tries = [ORDER_A, CR1].map((id) => code(h.redeemPrize(asUser("a", ADMIN, { uid: "u1", orderId: id, onOrderId: ORDER_B }))));
+  const results = await Promise.all(tries);
+  assert.equal(results.filter((r) => r === "NO ERROR").length, 1, JSON.stringify(results));
+  assert.equal(results.filter((r) => r === "capped-limit").length, 1);
+});
+
+/* ── grantSpins (admin) ────────────────────────────────────────────────── */
+
+const GS = (data) => asUser("a", ADMIN, data);
+const withOrders = () => ({
+  [`registrations/${ORDER_A}`]: order("u1", "2026-10-20T10:00:00Z"),
+  [`registrations/${ORDER_B}`]: order("u1", "2026-10-25T10:00:00Z"),
+});
+
+test("grantSpins: admin only", async () => {
+  const { h } = make(withOrders());
+  assert.equal(await code(h.grantSpins(asUser("u1", "u1@x.com", { uid: "u1", count: 1, note: "x" }))), "not-admin");
+  assert.equal(await code(h.grantSpins(asUser(undefined, "", { uid: "u1", count: 1, note: "x" }))), "not-signed-in");
+});
+
+test("grantSpins: 1 to 10 whole spins and a note, nothing else", async () => {
+  const { db, h } = make(withOrders());
+  for (const count of [0, 11, -1, 2.5, "3", null, undefined, NaN]) {
+    assert.equal(await code(h.grantSpins(GS({ uid: "u1", count, note: "x" }))), "bad-count", String(count));
+  }
+  for (const note of ["", "   ", undefined, null, 5]) {
+    assert.equal(await code(h.grantSpins(GS({ uid: "u1", count: 2, note }))), "note-required", String(note));
+  }
+  assert.equal(await code(h.grantSpins(GS({ uid: "../x", count: 2, note: "x" }))), "bad-request");
+  assert.equal([...db.store.keys()].filter((k) => k.includes("spinCredits")).length, 0, "nothing written by the refused calls");
+});
+
+test("grantSpins: writes one credit per spin with who, why and a shared grant id", async () => {
+  const logged = [];
+  const { db, h } = make(withOrders(), { log: (l) => logged.push(l) });
+  const out = await h.grantSpins(GS({ uid: "u1", count: 3, note: "  three children  " }));
+  assert.equal(out.granted, 3);
+  const docs = [...db.store].filter(([k]) => k.startsWith("users/u1/spinCredits/")).map(([k, v]) => ({ id: k.split("/").pop(), ...v }));
+  assert.equal(docs.length, 3);
+  for (const d of docs) {
+    assert.match(d.id, /^CR[A-Za-z0-9]{18}$/);
+    assert.equal(d.reason, "admin");
+    assert.equal(d.grantedBy, ADMIN);
+    assert.equal(d.note, "three children");
+    assert.equal(d.usedAt, null);
+    assert.equal(d.sourceOrderId, ORDER_B, "the latest order is the source");
+    assert.equal(d.grantId, out.grantId);
+  }
+  assert.equal(new Set(docs.map((d) => d.id)).size, 3);
+  assert.equal(JSON.parse(logged[0]).event, "grantSpins");
+  assert.equal(JSON.parse(logged[0]).count, 3);
+});
+
+test("grantSpins: a customer with no order, and after the wheel closed", async () => {
+  const { h } = make({});
+  assert.equal(await code(h.grantSpins(GS({ uid: "u1", count: 1, note: "x" }))), "no-orders");
+  const after = make(withOrders(), { now: () => new Date("2027-01-01T10:00:00Z") });
+  assert.equal(await code(after.h.grantSpins(GS({ uid: "u1", count: 1, note: "x" }))), "wheel-ended");
+});
+
+/* ── referral ──────────────────────────────────────────────────────────── */
+
+const reg = (userId, iso, over = {}) => ({ userId, submittedAt: T(iso), depositPaid: false, userEmail: `${userId}@x.com`, contact: "", ...over });
+const R = "RRRRRRRRRRRRRRRRRRRR"; // the referrer's order
+const F = "FFFFFFFFFFFFFFFFFFFF"; // the friend's order
+
+async function referralSetup(extraSeed = {}, friendOver = {}) {
+  const { db, h } = make({
+    [`registrations/${R}`]: reg("ref", "2026-10-01T10:00:00Z", { userEmail: "ref@x.com", contact: "050-111-1111" }),
+    ...extraSeed,
+  });
+  const { code: refCode } = await h.getReferralCode(asUser("ref", "ref@x.com", {}));
+  db.store.set(`registrations/${F}`, reg("fr", "2026-10-20T10:00:00Z", { userEmail: "fr@x.com", contact: "052-222-2222", referredBy: refCode, depositPaid: true, ...friendOver }));
+  return { db, h, refCode };
+}
+const grant = (h, orderId = F) => h.grantReferral(asUser("a", ADMIN, { orderId }));
+const refCredits = (db) => [...db.store.keys()].filter((k) => k.startsWith("users/ref/spinCredits/"));
+
+test("getReferralCode: needs an order, is stable, is unique per customer, and is findable only by the server", async () => {
+  const { db, h } = make({ [`registrations/${R}`]: reg("ref", "2026-10-01T10:00:00Z"), [`registrations/${F}`]: reg("fr", "2026-10-02T10:00:00Z") });
+  assert.equal(await code(h.getReferralCode(asUser("nobody", "n@x.com", {}))), "no-orders");
+  assert.equal(await code(h.getReferralCode(asUser(undefined, "", {}))), "not-signed-in");
+  const a = (await h.getReferralCode(asUser("ref", "ref@x.com", {}))).code;
+  assert.match(a, /^FR-[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal((await h.getReferralCode(asUser("ref", "ref@x.com", {}))).code, a, "stable");
+  const b = (await h.getReferralCode(asUser("fr", "fr@x.com", {}))).code;
+  assert.notEqual(a, b);
+  assert.equal(db.store.get(`referralCodes/${a}`).uid, "ref");
+});
+
+test("grantReferral: nothing until the friend's deposit is paid, then exactly one credit", async () => {
+  const { db, h } = await referralSetup({}, { depositPaid: false });
+  assert.deepEqual(await grant(h), { ok: true, granted: false, reason: "unpaid" });
+  assert.equal(refCredits(db).length, 0);
+  db.store.set(`registrations/${F}`, { ...db.store.get(`registrations/${F}`), depositPaid: true });
+  assert.deepEqual(await grant(h), { ok: true, granted: true });
+  const [path] = refCredits(db);
+  const c = db.store.get(path);
+  assert.equal(c.reason, "referral");
+  assert.equal(c.friendUid, "fr");
+  assert.equal(c.friendOrderId, F);
+  assert.equal(c.sourceOrderId, R);
+  assert.equal(c.usedAt, null);
+  assert.match(path.split("/").pop(), /^CR[0-9a-f]{18}$/);
+});
+
+test("grantReferral: idempotent (retries, double clicks, un-mark and re-mark) never grant twice", async () => {
+  const { db, h } = await referralSetup();
+  const results = await Promise.all(Array.from({ length: 5 }, () => grant(h)));
+  assert.equal(results.filter((r) => r.granted).length, 1);
+  assert.equal((await grant(h)).reason, "already-granted");
+  assert.equal(refCredits(db).length, 1);
+});
+
+test("grantReferral: self-referral is refused by uid, by email and by phone", async () => {
+  let s = await referralSetup({}, { userId: "ref" });
+  assert.equal((await grant(s.h)).reason, "self");
+  assert.equal(refCredits(s.db).length, 0);
+  s = await referralSetup({}, { userEmail: "REF@x.com" });
+  assert.equal((await grant(s.h)).reason, "self");
+  s = await referralSetup({}, { contact: "+972 50 111 1111" });
+  assert.equal((await grant(s.h)).reason, "self");
+  assert.equal(refCredits(s.db).length, 0);
+});
+
+test("grantReferral: the friend must be a NEW customer", async () => {
+  const { db, h } = await referralSetup({ [`registrations/OLDOLDOLDOLDOLDOLD1`]: reg("fr", "2026-09-01T10:00:00Z") });
+  assert.equal((await grant(h)).reason, "not-new");
+  assert.equal(refCredits(db).length, 0);
+  // a LATER order of the friend does not stop the first one from counting
+  const ok = await referralSetup({ [`registrations/LATERLATERLATERLATER`]: reg("fr", "2026-11-01T10:00:00Z") });
+  assert.equal((await grant(ok.h)).granted, true);
+});
+
+test("grantReferral: at most REFERRAL_CREDIT_CAP credits per referrer, all ever granted counting", async () => {
+  const seed = {};
+  for (let i = 0; i < REFERRAL_CREDIT_CAP; i += 1) {
+    seed[`users/ref/spinCredits/CR0000000000000000${i}${i}`] = credit({ reason: "referral", usedAt: i % 2 ? 5 : null });
+  }
+  const { db, h } = await referralSetup(seed);
+  assert.equal((await grant(h)).reason, "cap-reached");
+  assert.equal(refCredits(db).length, REFERRAL_CREDIT_CAP);
+  // admin grants do not count towards the cap
+  const fewer = await referralSetup({ "users/ref/spinCredits/CRADMINADMINADMIN11": credit() });
+  assert.equal((await grant(fewer.h)).granted, true);
+});
+
+test("grantReferral: only the admin, only a real referral, only before the wheel closes", async () => {
+  const { db, h } = await referralSetup();
+  assert.equal(await code(h.grantReferral(asUser("fr", "fr@x.com", { orderId: F }))), "not-admin");
+  assert.equal(await code(h.grantReferral(asUser("a", ADMIN, { orderId: "x" }))), "bad-order");
+  db.store.set(`registrations/${F}`, { ...db.store.get(`registrations/${F}`), referredBy: "FR-QQ22QQ" });
+  assert.equal((await grant(h)).reason, "unknown-code");
+  db.store.set(`registrations/${F}`, { ...db.store.get(`registrations/${F}`), referredBy: undefined });
+  assert.equal((await grant(h)).reason, "no-referral");
+  assert.equal((await grant(h, "MISSINGMISSINGMISSING")).reason, "order-not-found");
+  const closed = await referralSetup();
+  const late = makeHandlers({ db: closed.db, HttpsError, now: () => new Date("2027-01-01T10:00:00Z"), serverTimestamp: () => "T", testEmails: () => "" });
+  assert.equal((await grant(late)).reason, "wheel-ended");
+  assert.equal(refCredits(closed.db).length, 0);
+});
+
+test("a referral credit can be spun and its prize is won on the referrer's order", async () => {
+  const { db, h } = await referralSetup();
+  await grant(h);
+  const creditId = refCredits(db)[0].split("/").pop();
+  const out = await h.spin(asUser("ref", "ref@x.com", { creditId }));
+  assert.equal(out.orderId, R);
+  assert.equal(out.creditId, creditId);
 });

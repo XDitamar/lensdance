@@ -59,21 +59,36 @@ const PRIZES = [
  */
 const FUNCTIONS_REGION = "europe-west1";
 
-/** Last day the wheel can be spun, end of day Asia/Jerusalem. */
+/**
+ * Last day the wheel can be spun, end of day Asia/Jerusalem. THE ONE PLACE to
+ * move the end date: it applies to spins by order AND spins by credit (credits
+ * have no expiry of their own, they end with the wheel). To extend the wheel,
+ * change this, run `node scripts/sync-prizes.js` and redeploy the functions
+ * (`firebase deploy --only functions`).
+ */
 const PRIZE_WHEEL_UNTIL = "2026-12-31";
 
 /**
- * Every prize is valid until the end of this day (Asia/Jerusalem). Stored on
- * each prize document at draw time.
- * PLACEHOLDER: Itamar to set the real end of season. Mirrored in
- * src/config/features.js; prizes.test.js fails if the two differ.
+ * A prize is valid for this many days counted from the day it is WON, up to the
+ * end of that last day (Asia/Jerusalem). Stored on the prize as `validUntil`
+ * ("YYYY-MM-DD") when it is drawn; prizes already drawn keep the date they
+ * were stored with. A prize won just before the wheel closes outlives the wheel:
+ * only spinning stops.
  */
-const PRIZE_VALID_UNTIL = "2027-06-30";
+const PRIZE_VALIDITY_DAYS = 100;
+
+/**
+ * Referral: a customer earns ONE spin credit for each new friend whose first
+ * order has its deposit marked paid, up to this many referral credits in total
+ * (all the ones ever granted count, used or not).
+ */
+const REFERRAL_CREDIT_CAP = 5;
 
 module.exports = {
   PRIZES,
   TOTAL_WEIGHT,
   PRIZE_WHEEL_UNTIL,
-  PRIZE_VALID_UNTIL,
+  PRIZE_VALIDITY_DAYS,
+  REFERRAL_CREDIT_CAP,
   FUNCTIONS_REGION,
 };

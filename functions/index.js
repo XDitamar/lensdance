@@ -42,3 +42,7 @@ exports.spin = onCall(OPTIONS, handlers.spin);
 exports.redeemPrize = onCall(OPTIONS, handlers.redeemPrize);
 exports.savePrizeExtra = onCall(OPTIONS, handlers.savePrizeExtra);
 exports.checkPrizeCode = onCall(OPTIONS, handlers.checkPrizeCode);
+
+exports.grantSpins = onCall(OPTIONS, handlers.grantSpins);
+exports.getReferralCode = onCall(OPTIONS, handlers.getReferralCode);
+exports.grantReferral = onCall(OPTIONS, handlers.grantReferral);

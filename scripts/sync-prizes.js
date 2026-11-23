@@ -7,7 +7,7 @@
 // src/config/prizes.test.js fails if either copy ever differs.
 const fs = require("fs");
 const path = require("path");
-const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALID_UNTIL, FUNCTIONS_REGION } = require("../api/_prizes");
+const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALIDITY_DAYS, REFERRAL_CREDIT_CAP, FUNCTIONS_REGION } = require("../api/_prizes");
 
 const lines = PRIZES.map((p) => `  ${JSON.stringify(p)},`).join("\n");
 
@@ -18,9 +18,14 @@ const out = `// src/config/prizes.js
 // outside src/, so the table is copied here and src/config/prizes.test.js fails
 // if the two differ. Change api/_prizes.js, then run \`node scripts/sync-prizes.js\`.
 
-import { PRIZE_WHEEL_UNTIL, PRIZE_VALID_UNTIL } from "./features";
+/** Last day the wheel can be spun (Asia/Jerusalem). The one place to change it is api/_prizes.js. */
+export const PRIZE_WHEEL_UNTIL = ${JSON.stringify(PRIZE_WHEEL_UNTIL)};
 
-export { PRIZE_WHEEL_UNTIL, PRIZE_VALID_UNTIL };
+/** A prize is valid this many days from the day it is won. */
+export const PRIZE_VALIDITY_DAYS = ${PRIZE_VALIDITY_DAYS};
+
+/** Referral credits one customer can earn in total. */
+export const REFERRAL_CREDIT_CAP = ${REFERRAL_CREDIT_CAP};
 
 export const TOTAL_WEIGHT = ${TOTAL_WEIGHT};
 
@@ -70,7 +75,8 @@ module.exports = {
   PRIZES,
   TOTAL_WEIGHT: ${TOTAL_WEIGHT},
   PRIZE_WHEEL_UNTIL: ${JSON.stringify(PRIZE_WHEEL_UNTIL)},
-  PRIZE_VALID_UNTIL: ${JSON.stringify(PRIZE_VALID_UNTIL)},
+  PRIZE_VALIDITY_DAYS: ${PRIZE_VALIDITY_DAYS},
+  REFERRAL_CREDIT_CAP: ${REFERRAL_CREDIT_CAP},
   FUNCTIONS_REGION: ${JSON.stringify(FUNCTIONS_REGION)},
 };
 `;
