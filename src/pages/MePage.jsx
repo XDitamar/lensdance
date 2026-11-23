@@ -12,6 +12,7 @@ import { albumUnlocked, fetchAccess } from "../lib/galleryAccess";
 import { downloadAsZip } from "../lib/zipDownload";
 import { albumOf } from "../lib/albums";
 import { batches, fetchAsFiles, shareBatch, shouldOfferShare } from "../lib/shareFiles";
+import MyGifts from "../components/MyGifts";
 import "../style.css";
 
 const ADMIN_EMAIL = process.env.REACT_APP_ADMIN_EMAIL || "lensdance29@gmail.com";
@@ -1418,6 +1419,9 @@ export default function MePage() {
           </div>
         </div>
       )}
+
+      {/* What the customer has won, their extra spins and their referral link. */}
+      {user && !isAdmin && <MyGifts uid={user.uid} />}
 
     </div>
   );
