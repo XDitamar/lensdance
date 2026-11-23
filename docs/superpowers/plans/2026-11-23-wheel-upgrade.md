@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - Clients may only READ `users/{uid}/prizes` and `users/{uid}/spinCredits`; only functions write them.
-- Wheel closes 31.12.2026 (`PRIZE_WHEEL_UNTIL`), enforced server-side; credits obey it.
+- Wheel closes 31.12.2026 (`PRIZE_WHEEL_UNTIL`), enforced server-side; a spin (order or credit) is refused after it. A credit's own validity must not outlive that date unless the date is moved (see question G).
+- A prize is valid for `PRIZE_VALIDITY_DAYS = 100` days from the day it is WON; `validUntil` stays a `YYYY-MM-DD` Israel-day string, so `isExpired` is unchanged and old prizes keep what they were stored with.
 - Prizes table single source `api/_prizes.js`; `src/lib/prizeRules.js` is a parity-tested copy of `functions/lib/wheel.js`.
 - Locale key parity: `node scripts/check-locales.js`. Hebrew is the source text. No percentages in new user-facing copy.
 - New data means `firestore.rules` + cases in `scripts/firestore-rules.test.js`; function logic tests in `functions/test`.
@@ -31,6 +32,21 @@
 6. **Referral grant.** `grantReferral({ orderId })`, admin only, called by the admin page right after it marks a deposit paid. Server checks, all from the database and none from the client: the order exists, is `depositPaid`, has `referredBy`; the code resolves to a referrer; referrer uid, email and normalized phone digits (from the free-text `contact`) all differ from the friend's; the friend has no earlier registration; the referrer has fewer than the cap of referral credits; the credit id (from the friend's uid) does not exist. Un-marking a deposit never revokes a credit (see question E).
 7. **Admin grant.** `grantSpins({ uid, count, note })`: admin only, 1 to 10, note required (max 200 chars), writes `count` credit docs sharing a `grantId`, each with `grantedBy`, `note`, `createdAt`: that is the audit trail.
 
+## Validity design (requirement 6)
+
+- `PRIZE_VALIDITY_DAYS = 100` lives in `api/_prizes.js` and is copied to `src/config/prizes.js` and `functions/prizes.js` by `scripts/sync-prizes.js`; `src/config/prizes.test.js` fails on drift.
+- `prizeValidUntil(now) -> "YYYY-MM-DD"` in `functions/lib/wheel.js`: take the Israel calendar day of the moment of the win (`israelDay(now)`, NOT the order's date), add 100 days by calendar arithmetic (UTC date maths on y/m/d, so a clock change cannot shift it). Because `isExpired` is `israelDay(now) > validUntil`, the prize is usable through the whole 100th day, which is the "end of the 100th day".
+- The spin writes it for order spins and credit spins alike. `PRIZE_VALID_UNTIL` ("2027-06-30"), its export in `features.js`, and its uses in `PrizePage.jsx` (3), `PrizeTermsPage.jsx`, `functions/handlers.js` and the locale texts are removed. Display uses the stored `validUntil` (for the test spin: today + 100 days).
+- Nothing already stored is rewritten.
+
+## Waiting-wheel popup design (requirement 5)
+
+- `src/components/WheelWaitingPopup.jsx`, mounted once in `App.js`. It is wired from the signed-in `AuthContext` user: ONE read after sign-in (`fetchWheelOrders` + `fetchRewards` + `fetchCredits`, the same helpers as `/prize`), cached in a module variable for the session; no listener, no refetch on route changes.
+- Spin available = a spinnable order (`orderStates`) or an unused, unexpired credit. Link: `/prize?order=<id>` when exactly one order and no credit, else `/prize`.
+- Not shown on `/prize`, `/admin*`, `/login`, `/signup`, `/register` flow, the maintenance screen, or while the win popup is open (route check, plus a tiny shared flag `winOpen`).
+- Memory: `localStorage` key `ld.wheelWaiting` holding a fingerprint of the available spins (sorted ids joined); wrapped in try/catch both ways; if storage throws, fall back to a per-visit in-memory flag. Shown once per visit (`sessionStorage`/memory), and again only when the fingerprint contains an id not seen before.
+- Markup reuses `.prize-modal` / `.prize-modal-card`: `role="dialog"`, `aria-modal`, `aria-labelledby`, focus moves to the primary button, Escape and backdrop close, focus returns on close; bottom-safe spacing so the floating accessibility / WhatsApp / translate buttons do not overlap on phones.
+
 ## Review Focus
 
 - Source order spun twice: a credit prize must not make the source order look spun (Task 3 test on `orderStates`).
@@ -40,6 +56,8 @@
 - Admin grant by a non-admin, count 0 / 11 / "3" (string), empty note (Task 4).
 - Wheel closed (after 31.12.2026): a credit cannot be spent, a grant can still be made (Task 4).
 - Home page teaser for a signed-out visitor: no spin button, only log in / register (Task 8).
+- Validity: win today gives exactly +100 days; a win at 23:59 and at 00:01 Israel time land on different days; a win across the October clock change; an old prize with `2027-06-30` stays as stored; an expired prize cannot be redeemed (Task 10).
+- Waiting popup: storage that throws, a dismissed popup that must come back only for a NEW spin, never over the win popup, never on the excluded routes (Task 11).
 
 ---
 
@@ -114,3 +132,21 @@
 - [ ] Emulator run with `REACT_APP_USE_EMULATORS=1`: spin by order, spin by credit, referral grant on paid deposit, self-referral rejected, double grant rejected, admin grant, popup at 375.
 - [ ] `cd functions && npm test`, `node scripts/firestore-rules.test.js`, parity tests, `node scripts/check-locales.js`, `CI=true npm run build`.
 - [ ] Deploy list for Itamar: `firebase deploy --only functions` and `firebase deploy --only firestore:rules` (together), then he pushes.
+
+### Task 10: Prize validity = 100 days (do this BEFORE Task 4, so every new prize gets it)
+
+**Files:** Modify `api/_prizes.js` (`PRIZE_VALIDITY_DAYS`, drop `PRIZE_VALID_UNTIL`), `scripts/sync-prizes.js`, `src/config/prizes.js`, `functions/prizes.js`, `src/config/features.js`, `functions/lib/wheel.js` (`prizeValidUntil`), `functions/handlers.js`, `src/pages/PrizePage.jsx`, `src/pages/PrizeTermsPage.jsx`, locales ×4, `functions/test/wheel.test.js`, `src/config/prizes.test.js`.
+**Interfaces:** `prizeValidUntil(now: Date) -> "YYYY-MM-DD"`.
+
+- [ ] Failing tests first: win 2026-11-23 gives `2027-03-03`; a win at 23:59 and 00:01 Israel time (UTC+2 and UTC+3 cases); a win on 2026-10-24 (clock change on 25 Oct) gives `2027-02-01`; a prize with `validUntil` yesterday cannot be redeemed (`expired`); a prize stored with `2027-06-30` still passes `isExpired` on the stored value; parity test covers `PRIZE_VALIDITY_DAYS` in all three files.
+- [ ] Implement; wording "valid for 100 days from the day you won" plus the real date on the card, popup, `/prize-terms` small print and `/me` gifts (copy for email only if question A picks email).
+- [ ] Commit, and flag as a TERMS CHANGE FOR LEGAL REVIEW in the final summary.
+
+### Task 11: "The wheel is waiting" popup
+
+**Files:** Create `src/components/WheelWaitingPopup.jsx`, `src/lib/wheelWaiting.js` (pure: `availableSpins`, `fingerprint`, `shouldShow`, safe storage helpers) with `src/lib/wheelWaiting.test.js`; Modify `src/App.js`, `src/pages/prize.css` (shared modal rules), locales ×4.
+**Interfaces:** `shouldShow({ pathname, available, fingerprint, seen, shownThisVisit, winOpen }) -> boolean`.
+
+- [ ] Unit tests for every Review Focus bullet of requirement 5 (excluded routes, new-spin-only reappearance, throwing storage, win popup open, nothing available), then implement.
+- [ ] Playwright at 375 and 1280 (light, dark, RTL) against the emulators: appears once, dismissal remembered, reappears after a new credit is granted, never on `/prize`, no overlap with floating buttons.
+- [ ] Commit.
