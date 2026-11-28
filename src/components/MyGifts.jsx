@@ -59,6 +59,10 @@ export default function MyGifts({ uid }) {
                 <span className="mygifts-main">
                   <span className="mygifts-name">{name(p)}</span>
                   <span className="mygifts-state">{state}</span>
+                  {/* The details form lives on the wheel page. */}
+                  {needsDetails && !p.redeemed && !isExpired(p.validUntil) && (
+                    <span className="mygifts-todo"><Link className="prize-link" to="/prize">{t("prize.gifts.complete")}</Link></span>
+                  )}
                 </span>
                 <span className="mygifts-code" dir="ltr" translate="no">{p.code}</span>
               </li>
@@ -69,8 +73,8 @@ export default function MyGifts({ uid }) {
 
       {open.length > 0 && (
         <p className="mygifts-credits">
-          {t("prize.creditsWaiting", { count: open.length })}{" "}
-          <Link className="prize-link" to="/prize">{t("prize.gifts.toWheel")}</Link>
+          {t("prize.creditsWaiting", { count: open.length })}
+          <span className="prize-next"><Link className="prize-link" to="/prize">{t("prize.gifts.toWheel")}</Link></span>
         </p>
       )}
 

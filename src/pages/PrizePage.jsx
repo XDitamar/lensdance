@@ -49,7 +49,7 @@ import {
   validateJackpot,
   validateTeam,
 } from "../lib/rewards";
-import { PRIZE_VALIDITY_DAYS, PRIZE_WHEEL_UNTIL, dmy, prizeById } from "../config/prizes";
+import { PRIZE_VALIDITY_DAYS, PRIZE_WHEEL_UNTIL, dmy, israelDay, prizeById } from "../config/prizes";
 import { competitionLabel, fetchCompetitions, hasEnded } from "../lib/competitions";
 import { useSpinFlow } from "../lib/useSpinFlow";
 import { resetWheelSources } from "../lib/wheelSources";
@@ -59,7 +59,7 @@ import ReferralShare from "../components/ReferralShare";
 import "./prize.css";
 
 export default function PrizePage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [params] = useSearchParams();
@@ -132,7 +132,8 @@ export default function PrizePage() {
   const shownPrize = won
     ? { id: won.prize.id, tier: won.prize.tier }
     : selected?.prize ? { id: selected.prize.prizeId, tier: selected.prize.tier } : null;
-  const dateOf = (ms) => (ms ? new Date(ms).toLocaleDateString(i18n.language) : "");
+  /* Written like every other date around the wheel: 25.11.2026 in all languages. */
+  const dateOf = (ms) => (ms ? dmy(israelDay(new Date(ms))) : "");
 
   /* An order that was spun before is parked on its prize, so the wheel and the
      page agree on a reload. */
@@ -170,7 +171,8 @@ export default function PrizePage() {
       <div className={`prize-layout${ended ? " is-ended" : ""}`}>
         <header className="prize-intro">
           <p className="prize-eyebrow">{t("prize.eyebrow")}</p>
-          <h1 className="prize-title">{t("prize.title")}</h1>
+          {/* "Thank you for your order" only when the page was opened for one. */}
+          <h1 className="prize-title">{orderParam ? t("prize.title") : t("prize.wheelLabel")}</h1>
           <div className="prize-rule" />
           {!ended && <p className="prize-lead">{t("prize.lead")}</p>}
         </header>
@@ -213,7 +215,7 @@ export default function PrizePage() {
                 <p className="prize-count">
                   {selected.prize ? t("prize.alreadySpun") : t("prize.errorOrderLate")}
                   {selected.prize && (
-                    <>{" "}<Link className="prize-link" to="/me#gifts">{t("prize.savedInMeLink")}</Link></>
+                    <span className="prize-next"><Link className="prize-link" to="/me#gifts">{t("prize.savedInMeLink")}</Link></span>
                   )}
                 </p>
               ) : (
