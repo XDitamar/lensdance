@@ -15,14 +15,16 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WHEEL } from "../lib/rewards";
+import { isolateRow, labelRows, rowOffsets } from "../lib/wheelLabels";
 import "../pages/prize.css";
 
 const SLICE = 360 / WHEEL.length;
 const R_RIM = 150;     // outer rim
 const R_FACE = 132;    // the segments themselves
-const R_HUB = 46;      // where the labels stop; the hub itself is a DOM element
-                       // on top, so that it does not turn with the wheel
 const C = 160;         // centre point
+const FONT = 10;       // label size, in viewBox units (see lib/wheelLabels.js)
+const LINE = 11;       // distance between the two rows of a long label
+const R_LABEL = 88;    // the middle of a label: clear of the hub (45) and the rim
 const rad = (deg) => ((deg - 90) * Math.PI) / 180;
 const px = (deg, r) => [C + r * Math.cos(rad(deg)), C + r * Math.sin(rad(deg))];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,23 +47,6 @@ const wedge = (i) => {
   return `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(",")})`;
 };
 const WEDGES = WHEEL.map((_, i) => wedge(i));
-
-/**
- * Split a short label over at most two lines, as evenly as the words allow,
- * so that a two-word name fits the narrow end of a slice.
- */
-function lines(label) {
-  const words = String(label).split(" ");
-  if (words.length < 2) return [label];
-  let best = [label];
-  let bestMax = Infinity;
-  for (let k = 1; k < words.length; k += 1) {
-    const pair = [words.slice(0, k).join(" "), words.slice(k).join(" ")];
-    const max = Math.max(pair[0].length, pair[1].length);
-    if (max < bestMax) { best = pair; bestMax = max; }
-  }
-  return best;
-}
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
@@ -187,8 +172,9 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
                     // word is ever read upside down.
                     const flip = mid > 180;
                     const rotation = flip ? mid + 90 : mid - 90;
-                    const [lx, ly] = px(mid, (R_FACE + R_HUB) / 2 + 4);
-                    const rows = lines(t(`prize.items.${prize.id}.short`));
+                    const [lx, ly] = px(mid, R_LABEL);
+                    const rows = labelRows(t(`prize.items.${prize.id}.short`));
+                    const offsets = rowOffsets(rows.length, LINE);
                     /* Eleven slices is odd, so strict alternation would put two
                        of the same linen side by side where the wheel closes. The
                        jackpot takes that seat in a deep brown: it is also the
@@ -205,32 +191,29 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
                           stroke="var(--pz-camel)"
                           strokeWidth="0.6"
                         />
-                        <text
-                          transform={`rotate(${rotation} ${lx} ${ly})`}
-                          textAnchor="middle"
-                          fontFamily="Georgia, serif"
-                          fontSize="11.5"
-                          fill={isWinner ? "var(--pz-win-label)" : isJackpot && !isPeek ? "var(--pz-on-jackpot)" : "var(--pz-label)"}
-                          /* Letter-spacing breaks Hebrew/Arabic joining and
-                             ordering in Safari's SVG text (letters come out
-                             scrambled), so it applies to Latin text only. The
-                             direction is set on the text itself, because a
-                             rotated SVG <text> does not reliably inherit it. */
-                          letterSpacing={rtlText ? undefined : "0.2"}
-                          direction={rtlText ? "rtl" : "ltr"}
-                          style={{ unicodeBidi: "isolate" }}
-                        >
-                          {rows.map((row, k) => (
-                            <tspan
-                              key={k}
-                              x={lx}
-                              y={ly}
-                              dy={k === 0 ? `${0.35 - (rows.length - 1) * 0.55}em` : `${0.35 + 0.55 * (rows.length - 1)}em`}
-                            >
-                              {row}
-                            </tspan>
-                          ))}
-                        </text>
+                        {/* One <text> per row, never <tspan>s: Safari reorders
+                            bidi text across everything inside one <text>. */}
+                        {rows.map((row, k) => (
+                          <text
+                            key={k}
+                            x={lx}
+                            y={ly + offsets[k]}
+                            dy="0.35em"
+                            transform={`rotate(${rotation} ${lx} ${ly})`}
+                            textAnchor="middle"
+                            fontFamily="Georgia, serif"
+                            fontSize={FONT}
+                            fill={isWinner ? "var(--pz-win-label)" : isJackpot && !isPeek ? "var(--pz-on-jackpot)" : "var(--pz-label)"}
+                            /* Letter-spacing breaks Hebrew/Arabic joining in
+                               Safari's SVG text, so it is for the rest only. The
+                               direction is set on the text itself, because a
+                               rotated SVG <text> does not reliably inherit it. */
+                            letterSpacing={rtlText ? undefined : "0.2"}
+                            direction={rtlText ? "rtl" : "ltr"}
+                          >
+                            {isolateRow(row, rtlText)}
+                          </text>
+                        ))}
                       </g>
                     );
                   })}
