@@ -394,6 +394,19 @@ html[data-theme="dark"] .prize-hub .prize-logo-dark { visibility: visible; }
   text-align: center;
 }
 
+/* Extra spins: the count, then its button, with air between them. */
+.prize-credits { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
+.prize-credits .prize-count { margin: 0; }
+@media (min-width: 1024px) { .prize-credits { align-items: flex-start; } }
+/* A link that follows a sentence gets its own line: run on, the two read as one. */
+.prize-next { display: block; margin-top: 8px; }
+.prize-action > .prize-link { margin-top: 10px; font-family: Arial, sans-serif; font-size: 14px; }
+.prize-count, .prize-lead { text-wrap: balance; }
+
+/* Letter-spacing pulls Arabic letters apart and spaces Hebrew words out until
+   they read as single letters. Codes are marked dir="ltr" and keep theirs. */
+html[dir="rtl"] :is(.prize-page, .prize-scope) :not([dir="ltr"]) { letter-spacing: normal; }
+
 .prize-until {
   font-family: Arial, sans-serif;
   font-size: 12px;

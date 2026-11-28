@@ -39,7 +39,9 @@
 .mygifts-name { color: var(--pz-ink); }
 .mygifts-state { font-size: 12px; color: var(--pz-accent); }
 .mygifts-code { flex: none; font-family: Georgia, serif; letter-spacing: .12em; color: var(--pz-body); }
+.mygifts-todo { margin-top: 6px; font-size: 13px; }
 .mygifts-credits { margin: 0 0 12px; font-size: 14px; text-align: center; }
+.mygifts-empty { text-wrap: balance; }
 /* The referral block sits inside this card: no second frame. */
 .mygifts .ref-share { margin: 10px auto 12px; padding: 18px 0 8px; border: 0; border-top: 1px solid var(--pz-line); background: transparent; max-width: none; }
 
