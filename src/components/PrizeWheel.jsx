@@ -66,7 +66,13 @@ const prefersReducedMotion = () =>
 const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null, parkedIndex = -1, onBusyChange }, ref) {
   const { t, i18n } = useTranslation();
   const [angle, setAngle] = useState(0);
-  const [phase, setPhase] = useState("idle"); // idle | windup | spinning
+  const [phase, setPhase] = useState("idle"); // idle | windup | waiting | spinning | stopping
+  /* The angle the wheel is heading for, and the waiting spin's start, so the
+     live angle can be worked out while it turns (see liveAngle). */
+  const angleRef = useRef(0);
+  const waitRef = useRef(null);   // { t0, from, turns, ms } once the waiting spin runs
+  const beginRef = useRef(null);  // the promise of begin(), so spinTo can wait for the wind-up
+  useEffect(() => { angleRef.current = angle; }, [angle]);
   /* The slice being looked at (hovered, tapped or focused). */
   const [peek, setPeek] = useState(null);
   /* Which slice holds the single tab stop (arrow keys move it). */
@@ -90,13 +96,64 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
     if (parkedIndex >= 0 && phase === "idle") setAngle(-(parkedIndex * SLICE + SLICE / 2));
   }, [parkedIndex, phase]);
 
+  /* Where the wheel is RIGHT NOW. While it turns linearly (the waiting spin) that
+     is plain arithmetic on the start time, so there is no need to read it back
+     from the DOM; otherwise it is simply the angle it was sent to. */
+  const liveAngle = () => {
+    const w = waitRef.current;
+    if (!w) return angleRef.current;
+    const done = Math.min(1, (performance.now() - w.t0) / w.ms);
+    return w.from + w.turns * 360 * done;
+  };
+
   useImperativeHandle(ref, () => ({
+    /* Called the moment the button is pressed, BEFORE the server has answered:
+       a short wind-up, then the wheel spins fast and steadily until spinTo() or
+       cancel() takes over. The server call (a cold Cloud Function can take a
+       second or two) happens behind the motion instead of in front of it, so
+       the button feels instant. The wheel still decides nothing: where it lands
+       is whatever spinTo() is told. */
+    begin() {
+      if (prefersReducedMotion() || beginRef.current) return beginRef.current;
+      setPeek(null);
+      const run = async () => {
+        const from = angleRef.current - 10;
+        setPhase("windup");
+        setAngle(from);
+        await wait(310);
+        if (!alive.current) return;
+        const turns = 8;
+        const ms = 8000;
+        waitRef.current = { t0: performance.now(), from, turns, ms };
+        setPhase("waiting");
+        setAngle(from + turns * 360);
+      };
+      beginRef.current = run();
+      return beginRef.current;
+    },
+
+    /* The server said no: stop the waiting spin with a short slowdown instead of
+       leaving it turning or snapping it still. */
+    async cancel() {
+      if (beginRef.current) await beginRef.current;
+      beginRef.current = null;
+      if (!alive.current) return;
+      if (!waitRef.current) { setPhase("idle"); return; }
+      const live = liveAngle();
+      waitRef.current = null;
+      setPhase("stopping");
+      setAngle(live + 60);
+      await wait(750);
+      if (!alive.current) return;
+      setPhase("idle");
+    },
+
     async spinTo(index) {
       setPeek(null);
       /* Whole turns, then the middle of the winning slice under the marker at
-         twelve o'clock. Measured forward from where the wheel already is, so a
-         second spin continues rather than snapping back. */
-      const target = 360 * 6 - (index * SLICE + SLICE / 2);
+         twelve o'clock. Measured forward from where the wheel is now, so it
+         continues rather than snapping back. */
+      const target = 360 * 5 - (index * SLICE + SLICE / 2);
       const forward = (a) => a + (360 - (((a % 360) + 360) % 360)) + target;
 
       if (prefersReducedMotion()) {
@@ -104,20 +161,27 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
         setAngle(forward);
         return true;
       }
-      // Wind-up: a short pull against the direction of travel. It costs 300ms
-      // and it is most of what makes the spin feel thrown rather than played.
-      setPhase("windup");
-      setAngle((a) => a - 10);
-      await wait(310);
+      if (beginRef.current) {
+        await beginRef.current; // the wind-up (300 ms) is already running; let it finish
+      } else {
+        // Nobody called begin(): do the wind-up here, as before.
+        const from = angleRef.current - 10;
+        setPhase("windup");
+        setAngle(from);
+        await wait(310);
+      }
       if (!alive.current) return false;
+      const from = liveAngle();
+      waitRef.current = null;
+      beginRef.current = null;
       setPhase("spinning");
-      setAngle(forward);
+      setAngle(forward(from));
       await wait(5500);
       if (!alive.current) return false;
       setPhase("idle");
       return true;
     },
-  }), []);
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Arrow keys move between slices (one tab stop for the whole wheel, not
      eleven). Right/Down go forward, Left/Up back, in any text direction. */
@@ -145,7 +209,7 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
                 </svg>
 
                 <svg
-                  className={`prize-wheel${phase === "windup" ? " is-windup" : ""}${phase === "spinning" ? " is-spinning" : ""}`}
+                  className={`prize-wheel${phase !== "idle" ? ` is-${phase}` : ""}`}
                   viewBox="0 0 320 320"
                   style={{ transform: `rotate(${angle}deg)` }}
                   aria-hidden="true"
@@ -226,7 +290,7 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
                     hovered or reached with the keyboard wherever it stopped.
                     While it is spinning they are switched off. */}
                 <div
-                  className={`prize-hits${phase === "windup" ? " is-windup" : ""}${phase === "spinning" ? " is-spinning" : ""}`}
+                  className={`prize-hits${phase !== "idle" ? ` is-${phase}` : ""}`}
                   style={{ transform: `rotate(${angle}deg)` }}
                   role="group"
                   aria-label={t("prize.canWin")}

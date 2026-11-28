@@ -232,9 +232,17 @@ html[data-theme="dark"] .prize-hub .prize-logo-dark { visibility: visible; }
    decelerates almost to nothing, with a hair of overshoot so it settles
    rather than stopping dead. */
 .prize-wheel.is-windup,
+.prize-wheel.is-waiting,
+.prize-wheel.is-stopping,
 .prize-wheel.is-spinning { will-change: transform; }
 .prize-wheel.is-windup,
 .prize-hits.is-windup { transition: transform .3s cubic-bezier(.4, 0, .9, .4); }
+/* Turning at a steady pace while the server answers (the button feels instant),
+   and slowing down if it says no. */
+.prize-wheel.is-waiting,
+.prize-hits.is-waiting { transition: transform 8s linear; }
+.prize-wheel.is-stopping,
+.prize-hits.is-stopping { transition: transform .75s cubic-bezier(.2, .7, .3, 1); }
 .prize-wheel.is-spinning,
 .prize-hits.is-spinning { transition: transform 5.4s cubic-bezier(.12, .78, .18, 1.008); }
 
@@ -334,8 +342,12 @@ html[data-theme="dark"] .prize-hub .prize-logo-dark { visibility: visible; }
    directly (PrizePage skips the spin) and the glow appears without moving. */
 @media (prefers-reduced-motion: reduce) {
   .prize-wheel.is-windup,
+  .prize-wheel.is-waiting,
+  .prize-wheel.is-stopping,
   .prize-wheel.is-spinning,
   .prize-hits.is-windup,
+  .prize-hits.is-waiting,
+  .prize-hits.is-stopping,
   .prize-hits.is-spinning { transition: none; }
   .prize-stage::before { transition: none; }
   .prize-stage::after { animation: none !important; }

@@ -3,11 +3,13 @@
 // One spin, from the button to the popup, shared by /prize and the wheel on the
 // home page so the two cannot drift apart:
 //
-//   ask the server FIRST  ->  turn the wheel to what it said  ->  show the win
+//   start turning  ->  the server answers  ->  land on what it said  ->  show the win
 //
 // The server decides everything (who may spin, what was won); this only
-// sequences it. A wheel that turns and then apologises is worse than a button
-// that waits half a second, so the answer is fetched before anything moves.
+// sequences it. The wheel starts turning the instant the button is pressed (the
+// server call, a cold function especially, can take a second or two and a dead
+// button feels broken), and lands wherever the answer says. If the server
+// refuses, the wheel slows to a stop and the error is shown.
 
 import { useCallback, useRef, useState } from "react";
 import { requestSpin, spinErrorKey } from "./rewards";
@@ -34,11 +36,16 @@ export function useSpinFlow(wheelRef, { onWon, onError } = {}) {
     setError("");
     setWon(null);
     setShowWin(false);
+    // The wheel starts turning NOW, while the server is still being asked: the
+    // call can take a second or two when the function is cold, and a button
+    // that seems dead for that long feels broken.
+    wheelRef.current?.begin?.();
     try {
       let result;
       try {
         result = await requestSpin(source, { test });
       } catch (err) {
+        await wheelRef.current?.cancel?.();
         if (err?.code === "wheel-ended") setEnded(true);
         // The technical code stays in the console for whoever is debugging.
         console.warn("Spin failed:", err?.code || err);
