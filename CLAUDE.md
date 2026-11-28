@@ -17,7 +17,7 @@ LensDance is a website for an equestrian/horse-riding photographer. Clients sign
   trigger that check. Not done yet; do not "fix" it with
   `DANGEROUSLY_DISABLE_HOST_CHECK`.
 - `npm run build` — production build to `build/`
-- `npm test` — Jest/react-scripts test runner (watch mode); run a single file with `npm test -- src/App.test.js`
+- `npm test` — Jest/react-scripts test runner (watch mode); run a single file with `npm test -- src/App.test.js`. Jest 27 ignores package `exports`, so the `jest.moduleNameMapper` block in `package.json` points it at react-router's builds
 - `npm run vercel-dev` — run with Vercel serverless functions (`api/`) locally
 
 Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel.json`): CRA build, SPA rewrite of all non-`/api/` routes to `index.html`, long cache headers on `/api/image` and `/static/`.
@@ -196,6 +196,12 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     wheel on `/prize`. The wheel is `PrizeWheel` (shared by `/prize` and the home
     page band `HomeWheelBand`, which only offers a spin to a signed-in customer
     with one; everyone else gets log in / register: no anonymous prizes).
+  - **Wheel labels and Safari** (`src/lib/wheelLabels.js`): every row of a slice
+    label is its OWN SVG `<text>`, never a `<tspan>` (Safari reorders bidi text
+    across one `<text>` and scrambles Hebrew), and Hebrew / Arabic rows are
+    wrapped in U+2067 / U+2069. One row up to 14 characters, else two, split
+    between words; font 10 viewBox units. A new or longer prize name must still
+    fit: check it in WebKit.
   - **"The wheel is waiting" popup** (`WheelWaitingPopup`, mounted in App.js
     inside `MaintenanceGate`): a signed-in customer with a spin available, once
     per visit, dismissal remembered in localStorage (inside try/catch), back only
