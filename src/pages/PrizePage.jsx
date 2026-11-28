@@ -308,7 +308,6 @@ export default function PrizePage() {
         <ul>
           <li>{t("prize.fine.until", { date: dmy(PRIZE_WHEEL_UNTIL) })}</li>
           <li>{t("prize.fine.oncePerOrder")}</li>
-          <li>{t("prize.fine.credits")}</li>
           <li>{t("prize.fine.redeemLater")}</li>
           <li>{t("prize.fine.noCash")}</li>
           <li>{t("prize.fine.validity", { days: PRIZE_VALIDITY_DAYS })}</li>

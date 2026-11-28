@@ -1031,8 +1031,7 @@
       "capped": "One limited gift is honoured per customer.",
       "confirm": "Gifts are subject to Alina's confirmation.",
       "oncePerOrder": "One spin per order.",
-      "redeemLater": "A gift can be used on a later order, once that order's deposit is paid. It cannot be used on the order it was won on.",
-      "credits": "You can earn extra spins: for a new friend who signs up through your link and pays the deposit, or from Alina. They also end when the wheel closes."
+      "redeemLater": "A gift can be used on a later order, once that order's deposit is paid. It cannot be used on the order it was won on."
     },
     "items": {
       "disc-5": {
