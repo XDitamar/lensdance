@@ -1090,7 +1090,6 @@
         "explain": "A long video as a gift and an extended photo package, at two competitions of your choice (not both at the same one)"
       }
     },
-    "hint": "Tap a slice to see what it is",
     "canWin": "What can I win?",
     "validUntil": "Valid until {{date}}",
     "expired": "Expired",

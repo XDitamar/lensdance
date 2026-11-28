@@ -275,9 +275,7 @@ const PrizeWheel = forwardRef(function PrizeWheel({ winnerId = null, tier = null
                   <strong>{t(`prize.items.${peeked.id}.short`)}</strong>
                   <span>{explain(peeked.id)}</span>
                 </>
-              ) : (
-                <span>{t("prize.hint")}</span>
-              )}
+              ) : null}
             </p>
     </>
   );
