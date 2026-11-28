@@ -19,7 +19,7 @@
 
 const { ADMIN_EMAIL } = require("./config");
 const W = require("./lib/wheel");
-const { PRIZES, REFERRAL_CREDIT_CAP } = require("./prizes");
+const { PRIZES } = require("./prizes");
 
 /** machine code -> HttpsError code */
 const CODES = {
@@ -426,9 +426,6 @@ function makeHandlers({ db, HttpsError, now, serverTimestamp, testEmails, random
       // A NEW customer: no registration of theirs older than this one.
       const mine = toMs(o.submittedAt) || 0;
       if (friendRegs.some((r) => r.id !== orderId && (r.at || 0) <= mine)) return no("not-new");
-
-      const used = await tx.get(db.collection(`users/${referrerUid}/spinCredits`).where("reason", "==", "referral"));
-      if (used.docs.length >= REFERRAL_CREDIT_CAP) return no("cap-reached");
 
       const source = referrerRegs[0];
       tx.create(creditRef, {

@@ -8,12 +8,11 @@
 // nothing to share yet, and the block says so instead of vanishing.
 //
 // What the code EARNS is decided by the server, not here: one spin per new
-// friend whose deposit is paid, up to REFERRAL_CREDIT_CAP.
+// friend whose deposit is paid, with no limit on the number of friends.
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getReferralCode } from "../lib/rewards";
-import { REFERRAL_CREDIT_CAP } from "../config/prizes";
 import "./ReferralShare.css";
 
 /** The sign-up link a friend opens: /register?ref=FR-XXXXXX on this site. */
@@ -67,7 +66,7 @@ export default function ReferralShare({ uid }) {
         <p className="ref-body">{t("prize.referral.none")}</p>
       ) : (
         <>
-          <p className="ref-body">{t("prize.referral.body", { max: REFERRAL_CREDIT_CAP })}</p>
+          <p className="ref-body">{t("prize.referral.body")}</p>
           <p className="ref-label">{t("prize.referral.codeLabel")}</p>
           <div className="ref-code" dir="ltr" translate="no">{state.code}</div>
           <p id="ref-link" className="ref-link" dir="ltr" translate="no">{link}</p>

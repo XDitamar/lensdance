@@ -7,7 +7,7 @@
 // src/config/prizes.test.js fails if either copy ever differs.
 const fs = require("fs");
 const path = require("path");
-const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALIDITY_DAYS, REFERRAL_CREDIT_CAP, FUNCTIONS_REGION } = require("../api/_prizes");
+const { PRIZES, TOTAL_WEIGHT, PRIZE_WHEEL_UNTIL, PRIZE_VALIDITY_DAYS, FUNCTIONS_REGION } = require("../api/_prizes");
 
 const lines = PRIZES.map((p) => `  ${JSON.stringify(p)},`).join("\n");
 
@@ -23,9 +23,6 @@ export const PRIZE_WHEEL_UNTIL = ${JSON.stringify(PRIZE_WHEEL_UNTIL)};
 
 /** A prize is valid this many days from the day it is won. */
 export const PRIZE_VALIDITY_DAYS = ${PRIZE_VALIDITY_DAYS};
-
-/** Referral credits one customer can earn in total. */
-export const REFERRAL_CREDIT_CAP = ${REFERRAL_CREDIT_CAP};
 
 export const TOTAL_WEIGHT = ${TOTAL_WEIGHT};
 
@@ -76,7 +73,6 @@ module.exports = {
   TOTAL_WEIGHT: ${TOTAL_WEIGHT},
   PRIZE_WHEEL_UNTIL: ${JSON.stringify(PRIZE_WHEEL_UNTIL)},
   PRIZE_VALIDITY_DAYS: ${PRIZE_VALIDITY_DAYS},
-  REFERRAL_CREDIT_CAP: ${REFERRAL_CREDIT_CAP},
   FUNCTIONS_REGION: ${JSON.stringify(FUNCTIONS_REGION)},
 };
 `;

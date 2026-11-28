@@ -11,9 +11,6 @@ export const PRIZE_WHEEL_UNTIL = "2026-12-31";
 /** A prize is valid this many days from the day it is won. */
 export const PRIZE_VALIDITY_DAYS = 100;
 
-/** Referral credits one customer can earn in total. */
-export const REFERRAL_CREDIT_CAP = 5;
-
 export const TOTAL_WEIGHT = 1000;
 
 /** The Cloud Functions region the wheel is deployed to (one constant, see api/_prizes.js). */

@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { makeHandlers } = require("../handlers");
-const { PRIZES, REFERRAL_CREDIT_CAP } = require("../prizes");
+const { PRIZES } = require("../prizes");
 
 const ADMIN = "lensdance29@gmail.com";
 const ORDER_A = "AAAAAAAAAAAAAAAAAAAA";
@@ -575,17 +575,14 @@ test("grantReferral: the friend must be a NEW customer", async () => {
   assert.equal((await grant(ok.h)).granted, true);
 });
 
-test("grantReferral: at most REFERRAL_CREDIT_CAP credits per referrer, all ever granted counting", async () => {
+test("grantReferral: no limit on friends, every new paying friend earns one credit", async () => {
   const seed = {};
-  for (let i = 0; i < REFERRAL_CREDIT_CAP; i += 1) {
-    seed[`users/ref/spinCredits/CR0000000000000000${i}${i}`] = credit({ reason: "referral", usedAt: i % 2 ? 5 : null });
+  for (let i = 10; i < 22; i += 1) {
+    seed[`users/ref/spinCredits/CR0000000000000000${i}`] = credit({ reason: "referral", usedAt: i % 2 ? 5 : null });
   }
   const { db, h } = await referralSetup(seed);
-  assert.equal((await grant(h)).reason, "cap-reached");
-  assert.equal(refCredits(db).length, REFERRAL_CREDIT_CAP);
-  // admin grants do not count towards the cap
-  const fewer = await referralSetup({ "users/ref/spinCredits/CRADMINADMINADMIN11": credit() });
-  assert.equal((await grant(fewer.h)).granted, true);
+  assert.deepEqual(await grant(h), { ok: true, granted: true });
+  assert.equal(refCredits(db).length, 13);
 });
 
 test("grantReferral: only the admin, only a real referral, only before the wheel closes", async () => {

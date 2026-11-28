@@ -149,9 +149,9 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
   - **The prizes table has ONE source**, `api/_prizes.js` (weights, labels, end
     dates, the functions region). `node scripts/sync-prizes.js` writes
     `src/config/prizes.js` and `functions/prizes.js`; `src/config/prizes.test.js`
-    fails on any drift. Changing weights, the end date, the 100 days or the
-    referral cap means: edit `api/_prizes.js`, run the sync, redeploy the
-    functions. Nothing else holds those values any more.
+    fails on any drift. Changing weights, the end date or the 100 days means:
+    edit `api/_prizes.js`, run the sync, redeploy the functions. Nothing else
+    holds those values any more.
   - **To EXTEND the wheel, change ONE constant**: `PRIZE_WHEEL_UNTIL` in
     `api/_prizes.js` (then `node scripts/sync-prizes.js` and
     `firebase deploy --only functions`). It closes spins by order AND by credit
@@ -167,9 +167,9 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     retired.
   - **Spin credits**: `users/{uid}/spinCredits/{creditId}`, one document per
     spin, written only by functions (clients read their own). Two sources:
-    `referral` (one per paid NEW friend, `REFERRAL_CREDIT_CAP = 5` per
-    referrer counting every one ever granted) and `admin` (`grantSpins`, 1 to
-    10, note required, who and why are on the document, plus a log line).
+    `referral` (one per paid NEW friend, with NO limit on how many friends a
+    customer may bring) and `admin` (`grantSpins`, 1 to 10, note required, who
+    and why are on the document, plus a log line).
     `spin({ creditId })` is the same idempotent transaction as an order: the
     prize is written under the CREDIT's id and keeps `orderId` = the credit's
     SOURCE order (the customer's latest order when it was granted), so "never on
@@ -188,7 +188,9 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     deposit is paid, the code is real, referrer is not the friend (uid, email,
     phone digits), the friend has no earlier registration, one credit per friend
     (the credit id derives from the friend, so retries and un-mark/re-mark never
-    double grant) and the cap. Un-marking a deposit never takes a credit back.
+    double grant). There is deliberately no cap (the owner removed it): a credit
+    only follows a NEW friend's paid deposit, so paying new customers are the
+    bound. Un-marking a deposit never takes a credit back.
   - **Where the prize is shown**: the win popup (`WinPopup`) and "My gifts" on
     `/me` (`MyGifts`, with the referral block); nothing is listed under the
     wheel on `/prize`. The wheel is `PrizeWheel` (shared by `/prize` and the home

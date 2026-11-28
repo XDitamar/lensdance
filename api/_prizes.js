@@ -77,18 +77,10 @@ const PRIZE_WHEEL_UNTIL = "2026-12-31";
  */
 const PRIZE_VALIDITY_DAYS = 100;
 
-/**
- * Referral: a customer earns ONE spin credit for each new friend whose first
- * order has its deposit marked paid, up to this many referral credits in total
- * (all the ones ever granted count, used or not).
- */
-const REFERRAL_CREDIT_CAP = 5;
-
 module.exports = {
   PRIZES,
   TOTAL_WEIGHT,
   PRIZE_WHEEL_UNTIL,
   PRIZE_VALIDITY_DAYS,
-  REFERRAL_CREDIT_CAP,
   FUNCTIONS_REGION,
 };

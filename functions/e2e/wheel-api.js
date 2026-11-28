@@ -257,9 +257,8 @@ const why = (r) => (r.error ? r.details || r.status : "OK");
   check("no credit was created by any refused grant", (await rcredits()).length === 1);
 
   for (const n of [2, 3, 4, 5]) await GR((await paid(n)).id);
-  check("up to the cap of 5 referral credits are granted", (await rcredits()).length === 5, String((await rcredits()).length));
-  const over = await GR((await paid(6)).id);
-  check("the 6th is refused (cap-reached)", over.reason === "cap-reached" && (await rcredits()).length === 5);
+  const sixth = await GR((await paid(6)).id);
+  check("there is no limit on friends: six new paying friends earn six credits", sixth.granted === true && (await rcredits()).length === 6, String((await rcredits()).length));
   const rspin = await call("spin", { creditId: rcr.name.split("/").pop() }, ref.token);
   check("the referrer spends a referral credit", !rspin.error && rspin.orderId === REFO);
 

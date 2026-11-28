@@ -1121,7 +1121,7 @@
     "savedInMeLink": "To my gifts",
     "referral": {
       "title": "Bring a friend, get a spin",
-      "body": "For every new friend who signs up through your link and pays the deposit, you get an extra spin of the wheel, up to {{max}} spins.",
+      "body": "For every new friend who signs up through your link and pays the deposit, you get an extra spin of the wheel.",
       "none": "Your personal link will appear here after your first order.",
       "codeLabel": "Your code",
       "copy": "Copy link",
@@ -1186,7 +1186,7 @@
     "redeemNotSame": "A gift cannot be redeemed on the order it was won on.",
     "redeemAlina": "Redemption is recorded with Alina and subject to her confirmation.",
     "creditsTitle": "Extra spins",
-    "creditsReferral": "Bringing a friend: for every new customer who signs up through your personal link, and whose first order's deposit has been paid and confirmed, you get one extra spin, up to {{max}} spins in total. A customer who has signed up before, or another account of the same person, does not count.",
+    "creditsReferral": "Bringing a friend: for every new customer who signs up through your personal link, and whose first order's deposit has been paid and confirmed, you get one extra spin. A customer who has signed up before, or another account of the same person, does not count.",
     "creditsAdmin": "A spin from Alina: Alina may add spins to a customer, for example to a parent ordering for several children. Every grant is recorded with its reason.",
     "creditsEnd": "An extra spin is not tied to a particular order and has no expiry of its own: it ends with the wheel on {{date}}. A gift won with such a spin follows the same rules as any gift, and it cannot be redeemed on the customer's latest order at the time the spin was added, only on a later order whose deposit has been paid."
   }
