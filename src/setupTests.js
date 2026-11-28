@@ -3,3 +3,7 @@
 // expect(element).toHaveTextContent(/react/i)
 // learn more: https://github.com/testing-library/jest-dom
 import '@testing-library/jest-dom';
+
+// react-router needs these, and the jsdom that comes with react-scripts lacks them.
+const { TextEncoder, TextDecoder } = require('util');
+if (!global.TextEncoder) Object.assign(global, { TextEncoder, TextDecoder });
