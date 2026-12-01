@@ -11,7 +11,11 @@
 //
 // A competition is now a document of its own:
 //
-//   competitions/{id}  { name, farm, country, startDate, endDate, createdAt }
+//   competitions/{id}  { name, farm, country, startDate, endDate, createdAt,
+//                        grandPrix, secondShooter }
+//
+// grandPrix and secondShooter switch the matching options on for this event's
+// sign-up form. Absent (every record made before them) means off.
 //
 // Public read, admin write — riders have to see what they can sign up to, and
 // only Alina creates them.
@@ -38,6 +42,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -46,6 +51,9 @@ export const COMPETITIONS = "competitions";
 
 /** Means "offer this to everybody, wherever they are browsing from". */
 export const ANY_COUNTRY = "ALL";
+
+/** The per-competition switches, both off unless the record says `true`. */
+export const COMPETITION_SWITCHES = ["grandPrix", "secondShooter"];
 
 /**
  * Countries offered when creating a competition. Israel first because it is
@@ -198,7 +206,7 @@ export async function fetchMyRegistrations(uid) {
 
 /* ── Writing (admin only — enforced in firestore.rules) ─────────────────── */
 
-export async function createCompetition({ name, farm, country, startDate, endDate }) {
+export async function createCompetition({ name, farm, country, startDate, endDate, grandPrix, secondShooter }) {
   return addDoc(collection(db, COMPETITIONS), {
     name: String(name || "").trim(),
     farm: String(farm || "").trim(),
@@ -207,8 +215,18 @@ export async function createCompetition({ name, farm, country, startDate, endDat
     // A one-day show is stored with both ends the same, so every read can
     // assume a range exists rather than special-casing a missing end.
     endDate: endDate || startDate,
+    grandPrix: grandPrix === true,
+    secondShooter: secondShooter === true,
     createdAt: serverTimestamp(),
   });
+}
+
+/** Turn switches on or off on an existing competition; nothing else is editable. */
+export async function updateCompetition(id, changes) {
+  const flags = Object.fromEntries(
+    COMPETITION_SWITCHES.filter((k) => k in changes).map((k) => [k, changes[k] === true])
+  );
+  return updateDoc(doc(db, COMPETITIONS, id), flags);
 }
 
 export async function deleteCompetition(id) {

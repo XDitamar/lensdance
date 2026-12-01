@@ -952,7 +952,11 @@
     "clearFinished": "Clear {{count}} finished",
     "confirmDeleteFinished": "Remove {{count}} finished competitions from the list?\n\nSign-ups already made for them are kept — only the events are removed.",
     "upcoming": "Coming up",
-    "history": "History"
+    "history": "History",
+    "optionsLabel": "Sign-up form options",
+    "grandPrix": "Grand Prix",
+    "secondShooter": "Second photographer",
+    "optionsHint": "Off by default. When switched on, riders can choose it on the sign-up form."
   },
   "myComps": {
     "eyebrow": "Your account",

@@ -1,6 +1,7 @@
 // src/components/AdminCompetitionsPanel.jsx
 //
-// Create and remove competitions, from /admin/registrations.
+// Create and remove competitions, and switch their sign-up options (Grand Prix,
+// second photographer) on or off, from /admin/registrations.
 //
 // A competition carries a name, the farm hosting it, a date range and a
 // country. The country is what decides who is offered it: /register shows a
@@ -26,9 +27,11 @@ import {
   deleteCompetition,
   formatRange,
   hasEnded,
+  updateCompetition,
 } from "../lib/competitions";
 
-const EMPTY = { name: "", farm: "", country: "IL", startDate: "", endDate: "" };
+const EMPTY = { name: "", farm: "", country: "IL", startDate: "", endDate: "", grandPrix: false, secondShooter: false };
+const SWITCHES = ["grandPrix", "secondShooter"];
 
 export default function AdminCompetitionsPanel({ competitions, onChanged }) {
   const { t } = useTranslation();
@@ -68,6 +71,19 @@ export default function AdminCompetitionsPanel({ competitions, onChanged }) {
     setError("");
     try {
       await deleteCompetition(comp.id);
+      await onChanged();
+    } catch (err) {
+      setError(t("common.errorWithCode", { detail: err?.code || err?.message || "unknown" }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const flip = async (comp, key, on) => {
+    setBusy(true);
+    setError("");
+    try {
+      await updateCompetition(comp.id, { [key]: on });
       await onChanged();
     } catch (err) {
       setError(t("common.errorWithCode", { detail: err?.code || err?.message || "unknown" }));
@@ -154,6 +170,18 @@ export default function AdminCompetitionsPanel({ competitions, onChanged }) {
             )}
           </FormRow>
 
+          <fieldset style={s.options}>
+            <legend style={s.label}>{t("competitions.optionsLabel")}</legend>
+            {SWITCHES.map((key) => (
+              <label key={key} style={s.option}>
+                <input type="checkbox" style={s.box} checked={form[key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.checked }))} />
+                {t(`competitions.${key}`)}
+              </label>
+            ))}
+            <p style={s.hint}>{t("competitions.optionsHint")}</p>
+          </fieldset>
+
           <button type="submit" style={{ ...s.saveBtn, opacity: busy ? 0.6 : 1 }} disabled={busy}>
             {busy ? t("common.saving") : t("competitions.create")}
           </button>
@@ -179,7 +207,7 @@ export default function AdminCompetitionsPanel({ competitions, onChanged }) {
         {upcoming.length > 0 && (
           <div style={s.groupLabel}>{t("competitions.upcoming")}</div>
         )}
-        {upcoming.map((comp) => <Row key={comp.id} comp={comp} past={false} t={t} busy={busy} onRemove={remove} />)}
+        {upcoming.map((comp) => <Row key={comp.id} comp={comp} past={false} t={t} busy={busy} onRemove={remove} onFlip={flip} />)}
 
         {finished.length > 0 && (
           <div style={s.groupLabel}>{t("competitions.history")}</div>
@@ -191,7 +219,7 @@ export default function AdminCompetitionsPanel({ competitions, onChanged }) {
 }
 
 /** One competition in the list. Identical in both sections; only dimmed when past. */
-function Row({ comp, past, t, busy, onRemove }) {
+function Row({ comp, past, t, busy, onRemove, onFlip }) {
   return (
     <div style={{ ...s.row, opacity: past ? 0.62 : 1 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -204,6 +232,19 @@ function Row({ comp, past, t, busy, onRemove }) {
             .join(" · ")}
         </div>
         {past && <span style={s.pastTag}>{t("competitions.past")}</span>}
+        {/* Only an event still ahead has a sign-up form to change. */}
+        {!past && (
+          <div style={s.rowOptions}>
+            {SWITCHES.map((key) => (
+              <label key={key} style={s.option}>
+                <input type="checkbox" style={s.box} checked={comp[key] === true} disabled={busy}
+                  aria-label={`${t(`competitions.${key}`)} — ${comp.name}`}
+                  onChange={(e) => onFlip(comp, key, e.target.checked)} />
+                {t(`competitions.${key}`)}
+              </label>
+            ))}
+          </div>
+        )}
       </div>
       <button
         type="button"
@@ -231,6 +272,10 @@ function FormRow({ label, hint, children }) {
 }
 
 const s = {
+  options: { border: 0, padding: 0, margin: "0 0 12px" },
+  rowOptions: { display: "flex", flexWrap: "wrap", columnGap: 14, marginTop: 4 },
+  option:  { display: "flex", alignItems: "center", gap: 6, minHeight: 32, cursor: "pointer", fontFamily: "Arial,sans-serif", fontSize: 11, color: "#4A3525" },
+  box:     { width: 16, height: 16, margin: 0, accentColor: "#B2967D" },
   wrap:    { padding: "16px 20px", borderBottom: "1px solid #DDD8CF" },
   head:    { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 },
   eyebrow: { fontFamily: "Arial,sans-serif", fontSize: 9, letterSpacing: ".2em", textTransform: "uppercase", color: "#B2967D" },
