@@ -51,7 +51,7 @@ test("Grand Prix, second photographer and the money are added, escaped", async (
     total: "סה״כ 510 ₪ · מקדמה 204 ₪",
   });
   expect(text).toContain("🏆 יום שישי · &lt;גראנד&gt; · סיבוב שני\n🏆 יום שבת · 1.25");
-  expect(text).toContain("📸 <b>צלם שני</b>");
+  expect(text).toContain("📸 <b>שני צלמים (שתי זוויות)</b>");
   expect(text).toContain("💰 סה״כ 510 ₪ · מקדמה 204 ₪");
 });
 

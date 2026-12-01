@@ -222,10 +222,17 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
   - **Odds are intentionally NOT on the wheel page**: no percentages and no
     "rare" wording there. They are in `/prize-terms`, generated from the same
     weights. Legal review of that approach is still outstanding.
-- **Grand Prix and the second photographer** are per-competition switches
+- **Grand Prix and two photographers** are per-competition switches
   (`competitions/{id}.grandPrix` / `.secondShooter`, booleans, absent = off,
   flipped on `/admin/registrations`). With both off the form and the stored
   record are exactly as before (`CompetitionPage.test.js` pins the key list).
+  - **What "second photographer" means** (Alina): TWO photographers shoot the
+    rider from two different angles, a premium version of each package with the
+    same contents as the regular one. Code and stored fields keep the name
+    `secondShooter`; everything a person reads says two photographers / two
+    angles ("שני צלמים (שתי זוויות)" for Alina: admin list, roster, Telegram,
+    `/my-competitions`). Each package's "what's included" says it is the regular
+    contents from two angles (`competition.secondShooter.includes.*`).
   - **Money has one function**, `src/lib/signupOrder.js` (`buildOrder`): each
     day's package plus its second round, then priority once; deposit =
     `round(total * DEPOSIT_RATE)`. It reads only choices that are valid now, so
@@ -235,8 +242,7 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     the comment there): changing an ILS number does not move them. A set with no
     add-on prices is offered no paid add-on.
   - **One-line switches** there: `SECOND_SHOOTER_MODE` (`replace`: own price list
-    instead of the regular one, **awaiting Alina's confirmation**; `add`: on
-    top), `SECOND_SHOOTER_SCOPE` (`order` / `day`), `SECOND_SHOOTER_PRIORITY`
+    instead of the regular one, **confirmed by Alina**; `add`: on top), `SECOND_SHOOTER_SCOPE` (`order` / `day`), `SECOND_SHOOTER_PRIORITY`
     (`regular` = priority unchanged, `secondShooter`), `SECOND_ROUND_KIND` (which
     packages take the photo or video surcharge; remove one to offer it none).
     `signupOrder.test.js` pins the defaults, so a change updates that test too;
@@ -251,7 +257,7 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     `src/lib/signupDetails.js`.
   - Class names: Hebrew in `he.json` is the source and is copied into
     `api/_lib/roster.js` (`GRAND_PRIX_LABELS`, drift-tested). The roster adds the
-    "second round" / "second photographer" columns only when a row needs them.
+    "second round" / "two photographers" columns only when a row needs them.
     The entry number is still read from `classEntry` alone; on a Grand Prix row a
     lone number there counts as the entry number.
   - No `firestore.rules` change: `registrations` create is not field-restricted.

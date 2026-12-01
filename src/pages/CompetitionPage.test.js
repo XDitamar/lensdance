@@ -94,7 +94,7 @@ describe("a competition with both switches off", () => {
     await openForm([comp("a", "Plain Cup")]);
     pickDays(1);
     expect(screen.queryByText(/Grand Prix/)).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "I want a second photographer" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "I want two photographers: two camera angles" })).toBeNull();
     expect(screen.queryByText("Order summary")).toBeNull();
   });
 
@@ -208,7 +208,7 @@ describe("Grand Prix", () => {
 
 describe("second photographer", () => {
   const ssComp = () => [comp("s", "Two Cameras", { secondShooter: true })];
-  const box = "I want a second photographer";
+  const box = "I want two photographers: two camera angles";
 
   test("swaps in its own price list", async () => {
     await openForm(ssComp());
@@ -218,6 +218,27 @@ describe("second photographer", () => {
     expect(screen.getByRole("radio", { name: "Photos, standard package — 130 ₪" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Short video + extended photos — 370 ₪" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /^One fence/ })).toBeNull();
+  });
+
+  test("is explained: one line under the tick, and a note per package under \"what's included\"", async () => {
+    await openForm(ssComp());
+    pickDays(1);
+    expect(screen.getByText("Two photographers shoot the ride from two different angles.")).toBeInTheDocument();
+    click(box);
+    const buttons = screen.getAllByRole("button", { name: "What's included" });
+    const notes = [
+      "Same contents as the standard package, shot from two angles",
+      "Same contents as the extended package, shot from two angles",
+      "Same contents as the short video and the extended package, shot from two angles",
+      "Same contents as the video package, shot from two angles",
+    ];
+    expect(buttons).toHaveLength(notes.length);
+    notes.forEach((note, i) => {
+      fireEvent.click(buttons[i]);
+      expect(screen.getByText(`· ${note}`, { normalizer: (s) => s.replace(/\s+/g, " ").trim() })).toBeInTheDocument();
+    });
+    radio("Long video — 310 ₪");
+    expect(within(screen.getByRole("group", { name: "Order summary" })).getByText("Two photographers (two angles)")).toBeInTheDocument();
   });
 
   test("is stored with its price list, and priority stays +30", async () => {

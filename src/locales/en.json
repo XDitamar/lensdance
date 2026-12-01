@@ -480,8 +480,8 @@
     "confirmDeleteGroup": "Delete all {{count}} sign-ups for \"{{name}}\"?\n\nThis cannot be undone.",
     "referralGranted": "The customer who referred this order received an extra spin of the wheel.",
     "secondRound": "Second round",
-    "secondShooter": "Second photographer",
-    "secondShooterDays": "Second photographer: {{days}}",
+    "secondShooter": "Two photographers (two angles)",
+    "secondShooterDays": "Two photographers (two angles): {{days}}",
     "totalDeposit": "Total {{total}} · Deposit {{deposit}}"
   },
   "errors": {
@@ -825,20 +825,26 @@
       }
     },
     "secondShooter": {
-      "toggle": "I want a second photographer",
-      "hint": "The package prices update to match.",
+      "toggle": "I want two photographers: two camera angles",
+      "hint": "Two photographers shoot the ride from two different angles.",
       "priced": "{{name}} — {{price}}",
       "names": {
         "photos": "Photos, standard package",
         "extended": "Photos, extended package",
         "short_extended": "Short video + extended photos",
         "video": "Long video"
+      },
+      "includes": {
+        "photos": "Same contents as the standard package, shot from two angles",
+        "extended": "Same contents as the extended package, shot from two angles",
+        "short_extended": "Same contents as the short video and the extended package, shot from two angles",
+        "video": "Same contents as the video package, shot from two angles"
       }
     },
     "summary": {
       "title": "Order summary",
       "secondRound": "Second round",
-      "secondShooter": "Includes a second photographer",
+      "secondShooter": "Two photographers (two angles)",
       "pending": "No package chosen yet",
       "total": "Total",
       "deposit": "Deposit ({{percent}}%)",
@@ -997,7 +1003,7 @@
     "history": "History",
     "optionsLabel": "Sign-up form options",
     "grandPrix": "Grand Prix",
-    "secondShooter": "Second photographer",
+    "secondShooter": "Two photographers (two angles)",
     "optionsHint": "Off by default. When switched on, riders can choose it on the sign-up form."
   },
   "myComps": {
@@ -1015,7 +1021,7 @@
     "horse": "Horse",
     "class": "Class",
     "grandPrix": "Grand Prix",
-    "secondShooter": "Second photographer",
+    "secondShooter": "Two photographers (two angles)",
     "yes": "Yes",
     "total": "Total",
     "deposit": "Deposit"

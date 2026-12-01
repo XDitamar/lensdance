@@ -259,10 +259,14 @@ export const DEPOSIT_RATE = 0.4;
 // the deposit are worked out in src/lib/signupOrder.js, from these numbers.
 
 /**
- * What ticking "second photographer" does.
- *   "replace"  its own price list takes the place of the regular one.
+ * "Second photographer" (stored as `secondShooter`) means TWO photographers
+ * shooting the rider from two different angles: a premium version of each
+ * package, with the same contents as the regular one.
+ *
+ * What ticking it does:
+ *   "replace"  its own price list takes the place of the regular one
+ *              (confirmed by Alina, December 2026).
  *   "add"      the regular price of the same item is charged as well.
- * "replace" is waiting for Alina's confirmation.
  */
 export const SECOND_SHOOTER_MODE = "replace";
 

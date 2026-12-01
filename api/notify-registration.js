@@ -175,7 +175,7 @@ module.exports = async function handler(req, res) {
     day && `📅 ${esc(day)}`,
     packages.length > 0 && `📦 ${esc(packages.join(" · "))}`,
     ...grandPrix.map((g) => `🏆 ${esc(g)}`),
-    secondShooter && "📸 <b>צלם שני</b>",
+    secondShooter && "📸 <b>שני צלמים (שתי זוויות)</b>",
     total && `💰 ${esc(total)}`,
     contact && `📱 ${esc(contact)}`,
     prizeCode && `🎁 קוד: ${esc(prizeCode)}`,

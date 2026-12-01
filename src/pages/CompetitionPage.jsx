@@ -386,7 +386,12 @@ export default function CompetitionPage() {
     price: formatMoney(packagePrice(prices.setName, id, true), prices.currencyCode),
   });
   const listFor = (day) => (shooterFor(day)
-    ? SECOND_SHOOTER_PACKAGE_IDS.map((id) => ({ id, label: shooterLabel(id) }))
+    ? SECOND_SHOOTER_PACKAGE_IDS.map((id) => ({
+        id,
+        label: shooterLabel(id),
+        // Behind the "?" like every package: the regular contents, from two angles.
+        includes: [t(`competition.secondShooter.includes.${id}`)],
+      }))
     : packages);
 
   /** The label stored per day and sent to Alina: what the rider saw. */

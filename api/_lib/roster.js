@@ -294,13 +294,14 @@ const BEFORE_TICK = [
 ];
 const TICK = column("צולם ✓", 9, () => "", () => S.CENTER);
 
-/* Who to shoot twice, and who has a second photographer. Added only when some
+/* Who to shoot twice, and who is shot by two photographers. Added only when some
    row in the competition needs them, so every other file looks as it did. */
-const flag = (header, key) => ({
+const flag = (header, key, width) => ({
   key,
-  ...column(header, 11, (row) => (row[key] ? "כן" : ""), (row) => (row[key] ? S.FLAG : S.CENTER)),
+  ...column(header, width, (row) => (row[key] ? "כן" : ""), (row) => (row[key] ? S.FLAG : S.CENTER)),
 });
-const FLAGS = [flag("סיבוב שני", "secondRound"), flag("צלם שני", "secondShooter")];
+// "secondShooter" is the stored name; to Alina it is two photographers, two angles.
+const FLAGS = [flag("סיבוב שני", "secondRound", 11), flag("שני צלמים (שתי זוויות)", "secondShooter", 22)];
 
 const columnsFor = (rows) => [...BEFORE_TICK, ...FLAGS.filter((f) => rows.some((r) => r[f.key])), TICK];
 

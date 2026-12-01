@@ -35,7 +35,7 @@ beforeEach(() => {
 test("an upcoming competition shows its switches, off unless the record says true", async () => {
   await show();
   expect(screen.getByRole("checkbox", { name: "Grand Prix — Winter Cup" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Second photographer — Winter Cup" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Two photographers (two angles) — Winter Cup" })).not.toBeChecked();
 });
 
 test("a finished competition has no switches", async () => {
@@ -45,7 +45,7 @@ test("a finished competition has no switches", async () => {
 
 test("ticking a switch updates that switch only, then reloads", async () => {
   const onChanged = await show();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Second photographer — Winter Cup" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Two photographers (two angles) — Winter Cup" }));
   await waitFor(() => expect(onChanged).toHaveBeenCalled());
   expect(updateCompetition.mock.calls).toEqual([["next", { secondShooter: true }]]);
 });

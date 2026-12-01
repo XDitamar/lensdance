@@ -65,7 +65,7 @@ test("Alina's list shows the class, the second round, the second photographer an
   await show(<AdminRegistrationsPage />);
   expect(await screen.findByText("Friday · 1.15 m Junior Grand Prix (U18)")).toBeInTheDocument();
   expect(screen.getByText("Friday · Second round")).toBeInTheDocument();
-  expect(screen.getByText("📸 Second photographer")).toBeInTheDocument();
+  expect(screen.getByText("📸 Two photographers (two angles)")).toBeInTheDocument();
   expect(screen.getByText("💰 Total 510 ₪ · Deposit 204 ₪")).toBeInTheDocument();
   expect(screen.getByText("Friday · Photos for two")).toBeInTheDocument();
 });
@@ -77,13 +77,13 @@ test("an old sign-up on Alina's list gains nothing", async () => {
   await show(<AdminRegistrationsPage />);
   expect(await screen.findByText("Old Rider")).toBeInTheDocument();
   expect(screen.getByText("Photos — 60 ₪ per person")).toBeInTheDocument();
-  expect(screen.queryByText(/Second photographer|Second round|Total/)).toBeNull();
+  expect(screen.queryByText(/Two photographers|Second round|Total/)).toBeNull();
 });
 
 test("my competitions shows the same for the rider", async () => {
   await show(<MyCompetitionsPage />);
   expect(await screen.findByText("Friday · 1.15 m Junior Grand Prix (U18) · Second round")).toBeInTheDocument();
-  expect(screen.getByText("Second photographer")).toBeInTheDocument();
+  expect(screen.getByText("Two photographers (two angles)")).toBeInTheDocument();
   expect(screen.getByText("510 ₪")).toBeInTheDocument();
   expect(screen.getByText("204 ₪")).toBeInTheDocument();
   expect(screen.getByText("Saturday · Video for two")).toBeInTheDocument();

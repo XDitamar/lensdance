@@ -116,16 +116,21 @@ describe("Grand Prix and second photographer rows", () => {
     const [xml] = await sheets([NEW_ONE_DAY, { ...OLD[0], days: [SAT] }]);
     const rows = grid(xml);
     const header = rows[2];
-    expect(header).toEqual([...OLD_HEADERS.slice(0, 12), "סיבוב שני", "צלם שני", OLD_HEADERS[12]]);
+    expect(header).toEqual([...OLD_HEADERS.slice(0, 12), "סיבוב שני", "שני צלמים (שתי זוויות)", OLD_HEADERS[12]]);
     const byRider = Object.fromEntries(rows.slice(3).map((r) => [r[3], [r[12], r[13]]]));
     expect(byRider).toEqual({ "גרנד": ["כן", "כן"], "רוכבת אחת": ["", ""] });
     expect(xml).toContain('<autoFilter ref="A4:O6"/>');
   });
 
+  test("Alina reads the same words on the admin list as in the file", () => {
+    expect(he.registrations.secondShooter).toBe("שני צלמים (שתי זוויות)");
+    expect(he.myComps.secondShooter).toBe("שני צלמים (שתי זוויות)");
+  });
+
   test("a column nobody needs is left out", async () => {
     const [xml] = await sheets([{ ...NEW_ONE_DAY, secondShooter: undefined }]);
     expect(grid(xml)[2]).toContain("סיבוב שני");
-    expect(grid(xml)[2]).not.toContain("צלם שני");
+    expect(grid(xml)[2]).not.toContain("שני צלמים (שתי זוויות)");
   });
 
   test("every day's sheet has the same columns", async () => {
@@ -140,12 +145,12 @@ describe("the Telegram words", () => {
   test("count the second rounds and second photographers", async () => {
     const { caption } = await buildCompetitionFile(comp, [NEW_ONE_DAY, NEW_TWO_DAYS]);
     expect(caption).toContain("🔁 2 עם סיבוב שני");
-    expect(caption).toContain("📸 1 עם צלם שני");
+    expect(caption).toContain("📸 1 עם שני צלמים (שתי זוויות)");
   });
 
   test("say nothing about them when there are none", async () => {
     const { caption } = await buildCompetitionFile(comp, OLD);
-    expect(caption).not.toMatch(/סיבוב שני|צלם שני/);
+    expect(caption).not.toMatch(/סיבוב שני|שני צלמים/);
     expect(caption.split("\n")).toHaveLength(3);
   });
 });

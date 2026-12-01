@@ -66,7 +66,7 @@ const pickDays = (n) => screen.getAllByRole("checkbox", { name: /May/ })
   .filter((box) => !/Grand Prix/.test(box.parentElement.textContent)).slice(0, n)
   .forEach((box) => fireEvent.click(box));
 const radio = (name, index = 0) => fireEvent.click(screen.getAllByRole("radio", { name })[index]);
-const shooters = () => screen.getAllByRole("checkbox", { name: "I want a second photographer" });
+const shooters = () => screen.getAllByRole("checkbox", { name: "I want two photographers: two camera angles" });
 
 test("scope \"day\", mode \"add\" and the scaled priority all work together", async () => {
   pickDays(2);

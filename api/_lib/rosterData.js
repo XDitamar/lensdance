@@ -153,7 +153,7 @@ async function buildCompetitionFile(comp, registrations) {
       esc(dateText),
       `${registrations.length} נרשמים · ${paid}/${rows.length} שורות עם מקדמה`,
       // Rows, like the line above: one per rider per day.
-      [twice && `🔁 ${twice} עם סיבוב שני`, pairs && `📸 ${pairs} עם צלם שני`].filter(Boolean).join(" · "),
+      [twice && `🔁 ${twice} עם סיבוב שני`, pairs && `📸 ${pairs} עם שני צלמים (שתי זוויות)`].filter(Boolean).join(" · "),
     ].filter(Boolean).join("\n"),
     registrations: registrations.length,
     rows: rows.length,
