@@ -5,7 +5,8 @@ import { useAuthState } from "react-firebase-hooks/auth";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ADMIN_EMAIL, DISCIPLINES, PUBLISH_KEYS, disciplineKey } from "../constants";
-import { PRIORITY_SLOTS } from "../config/pricing";
+import { PRIORITY_SLOTS, formatMoney } from "../config/pricing";
+import { packageTags, signupDetails } from "../lib/signupDetails";
 import { PRIORITY_PACKAGE_ID, syncPriorityCount } from "../lib/priority";
 import { SESSIONS as SESSIONS_FOR_ADMIN, SESSION_BOOKINGS, sessionById } from "../lib/sessions";
 import { fetchCompetitions } from "../lib/competitions";
@@ -673,25 +674,7 @@ export default function AdminRegistrationsPage() {
                       {r.__session && r.preferredDate && (
                         <span style={tagStyle("#EDE8DF", "#4A3525")}>📅 {r.preferredDate}</span>
                       )}
-                      {/* A two-day sign-up can order different things on each
-                          day. When it did, the day-by-day list is what she
-                          needs to read — the flat package tags below would
-                          say "photos, video" without saying which was which. */}
-                      {Array.isArray(r.dayPackages) && r.dayPackages.length > 0
-                        ? r.dayPackages.map((d) => (
-                            <span key={d.day} style={tagStyle("#F5F0E8", "#7D5A44")}>
-                              {d.day} · {d.package}
-                            </span>
-                          ))
-                        : (r.packages || []).map(p => (
-                            <span key={p} style={tagStyle("#F5F0E8", "#7D5A44")}>{packageLabel(p)}</span>
-                          ))}
-                      {/* Priority is an add-on for the whole booking, not for
-                          one day, so it is shown either way. */}
-                      {Array.isArray(r.dayPackages) && r.dayPackages.length > 0
-                        && (r.packages || []).includes(PRIORITY_PACKAGE_ID) && (
-                        <span style={tagStyle("#F5F0E8", "#7D5A44")}>{packageLabel(PRIORITY_PACKAGE_ID)}</span>
-                      )}
+                      <SignupTags reg={r} t={t} packageLabel={packageLabel} />
                       {/* A prize code the customer attached to this order (a hint: she
                           redeems it from the "Wheel gifts" panel below). translate="no"
                           so an automatic translation never touches the code. */}
@@ -754,6 +737,7 @@ export default function AdminRegistrationsPage() {
                         💰 {r.deposit}
                       </span>
                     )}
+                    <SignupMoney reg={r} t={t} />
                     {r.location && (
                       <span style={{ fontFamily: "Arial,sans-serif", fontSize: 11, color: "#6A5A50" }}>
                         📍 {r.location}
@@ -853,6 +837,63 @@ export default function AdminRegistrationsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * What was ordered: the package tags, then Grand Prix class, second round and
+ * second photographer, so who to shoot twice and who has a second photographer
+ * can be read at a glance.
+ */
+function SignupTags({ reg, t, packageLabel }) {
+  const d = signupDetails(reg);
+  /* A several-day sign-up can order different things on each day, so it is
+     listed day by day: a flat "photos, video" would not say which was which. */
+  const packages = packageTags(d, t, packageLabel, { perDay: true });
+  const withDay = (day, text) => (day ? `${day} · ${text}` : text);
+  const shooterDays = d.days.filter((x) => x.secondShooter);
+  const someDays = d.perDay && shooterDays.length > 0 && shooterDays.length < d.days.length;
+
+  return (
+    <>
+      {packages.map((text, i) => (
+        // eslint-disable-next-line react/no-array-index-key
+        <span key={`${i}-${text}`} style={tagStyle("#F5F0E8", "#7D5A44")}>{text}</span>
+      ))}
+      {d.grandPrix.map((g) => (
+        <React.Fragment key={g.day || g.classId}>
+          <span style={tagStyle("#EEF0FA", "#2F3A7A")}>
+            {withDay(g.day, t(`competition.grandPrix.classes.${g.classId}`))}
+          </span>
+          {g.secondRound && (
+            <span style={{ ...tagStyle("#FFF3D6", "#7A4E00"), fontWeight: 700 }}>
+              {withDay(g.day, t("registrations.secondRound"))}
+            </span>
+          )}
+        </React.Fragment>
+      ))}
+      {d.secondShooter && (
+        <span style={{ ...tagStyle("#E6F2F2", "#145A5A"), fontWeight: 700 }}>
+          {`📸 ${someDays
+            ? t("registrations.secondShooterDays", { days: shooterDays.map((x) => x.day).join(", ") })
+            : t("registrations.secondShooter")}`}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The total and deposit the rider was shown, when the sign-up carries them. */
+function SignupMoney({ reg, t }) {
+  const d = signupDetails(reg);
+  if (d.total == null || d.deposit == null) return null;
+  return (
+    <span style={{ fontFamily: "Arial,sans-serif", fontSize: 11, fontWeight: 700, color: "#2C1E12" }}>
+      {`💰 ${t("registrations.totalDeposit", {
+        total: formatMoney(d.total, d.currency),
+        deposit: formatMoney(d.deposit, d.currency),
+      })}`}
+    </span>
   );
 }
 

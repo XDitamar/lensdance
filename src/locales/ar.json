@@ -478,7 +478,11 @@
     "confirmDelete": "إزالة تسجيل {{name}}؟\n\nلا رجوع عن هذا، وعلامة العربون تُحذف معه.",
     "deleteGroup": "حذف كل تسجيلات هذه البطولة",
     "confirmDeleteGroup": "حذف كل {{count}} تسجيلات «{{name}}»؟\n\nلا رجوع عن هذا.",
-    "referralGranted": "العميل الذي أحال هذا الطلب حصل على لفة إضافية في العجلة."
+    "referralGranted": "العميل الذي أحال هذا الطلب حصل على لفة إضافية في العجلة.",
+    "secondRound": "الجولة الثانية",
+    "secondShooter": "مصوّر ثانٍ",
+    "secondShooterDays": "مصوّر ثانٍ: {{days}}",
+    "totalDeposit": "المجموع {{total}} · الدفعة المقدمة {{deposit}}"
   },
   "errors": {
     "userNotFound": "لا يوجد حساب بهذا البريد.",
@@ -1009,7 +1013,12 @@
     "toGallery": "← معرضي",
     "day": "اليوم",
     "horse": "الحصان",
-    "class": "الجولة"
+    "class": "الجولة",
+    "grandPrix": "غراند بري",
+    "secondShooter": "مصوّر ثانٍ",
+    "yes": "نعم",
+    "total": "المجموع",
+    "deposit": "الدفعة المقدمة"
   },
   "prize": {
     "eyebrow": "هدية لك",

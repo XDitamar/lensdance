@@ -478,7 +478,11 @@
     "confirmDelete": "Remove the sign-up for {{name}}?\n\nThis cannot be undone. The deposit record goes with it.",
     "deleteGroup": "Clear this competition's sign-ups",
     "confirmDeleteGroup": "Delete all {{count}} sign-ups for \"{{name}}\"?\n\nThis cannot be undone.",
-    "referralGranted": "The customer who referred this order received an extra spin of the wheel."
+    "referralGranted": "The customer who referred this order received an extra spin of the wheel.",
+    "secondRound": "Second round",
+    "secondShooter": "Second photographer",
+    "secondShooterDays": "Second photographer: {{days}}",
+    "totalDeposit": "Total {{total}} · Deposit {{deposit}}"
   },
   "errors": {
     "userNotFound": "No account found with that email.",
@@ -1009,7 +1013,12 @@
     "toGallery": "← My gallery",
     "day": "Day",
     "horse": "Horse",
-    "class": "Class"
+    "class": "Class",
+    "grandPrix": "Grand Prix",
+    "secondShooter": "Second photographer",
+    "yes": "Yes",
+    "total": "Total",
+    "deposit": "Deposit"
   },
   "prize": {
     "eyebrow": "A gift for you",

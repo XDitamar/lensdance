@@ -478,7 +478,11 @@
     "confirmDelete": "להסיר את ההרשמה של {{name}}?\n\nאין דרך חזרה, וגם סימון המקדמה נמחק איתה.",
     "deleteGroup": "מחיקת כל ההרשמות לתחרות הזו",
     "confirmDeleteGroup": "למחוק את כל {{count}} ההרשמות ל״{{name}}״?\n\nאין דרך חזרה.",
-    "referralGranted": "הלקוח שהפנה את ההזמנה הזו קיבל סיבוב נוסף בגלגל."
+    "referralGranted": "הלקוח שהפנה את ההזמנה הזו קיבל סיבוב נוסף בגלגל.",
+    "secondRound": "סיבוב שני",
+    "secondShooter": "צלם שני",
+    "secondShooterDays": "צלם שני: {{days}}",
+    "totalDeposit": "סה״כ {{total}} · מקדמה {{deposit}}"
   },
   "errors": {
     "userNotFound": "לא נמצא חשבון עם דוא\"ל זה.",
@@ -1009,7 +1013,12 @@
     "toGallery": "← הגלריה שלי",
     "day": "יום",
     "horse": "סוס",
-    "class": "מקצה"
+    "class": "מקצה",
+    "grandPrix": "גראנד פרי",
+    "secondShooter": "צלם שני",
+    "yes": "כן",
+    "total": "סה״כ",
+    "deposit": "מקדמה"
   },
   "prize": {
     "eyebrow": "מתנה עבורך",

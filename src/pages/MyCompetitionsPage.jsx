@@ -31,8 +31,66 @@ import {
   hasEnded,
 } from "../lib/competitions";
 import { useGeoPrice } from "../hooks/useGeoPrice";
+import { formatMoney } from "../config/pricing";
+import { packageTags, signupDetails } from "../lib/signupDetails";
 import { isRtlLang } from "../i18n";
 import "./my-competitions.css";
+
+/** The packages of one sign-up, and its Grand Prix, second photographer and money when it has them. */
+function SignupExtras({ reg, t, packageLabel }) {
+  const d = signupDetails(reg);
+  const packages = packageTags(d, t, packageLabel, { perDay: false });
+  const hasMoney = d.total != null && d.deposit != null;
+
+  return (
+    <>
+      {(d.grandPrix.length > 0 || d.secondShooter || hasMoney) && (
+        <dl className="mc-rows">
+          {d.grandPrix.map((g) => (
+            <div className="mc-row" key={g.day || g.classId}>
+              <dt>{t("myComps.grandPrix")}</dt>
+              <dd>
+                {[
+                  g.day,
+                  t(`competition.grandPrix.classes.${g.classId}`),
+                  g.secondRound && t("registrations.secondRound"),
+                ].filter(Boolean).join(" · ")}
+              </dd>
+            </div>
+          ))}
+          {d.secondShooter && (
+            <div className="mc-row">
+              <dt>{t("myComps.secondShooter")}</dt>
+              <dd>
+                {d.perDay && d.days.some((x) => !x.secondShooter)
+                  ? d.days.filter((x) => x.secondShooter).map((x) => x.day).join(", ")
+                  : t("myComps.yes")}
+              </dd>
+            </div>
+          )}
+          {hasMoney && (
+            <>
+              <div className="mc-row">
+                <dt>{t("myComps.total")}</dt><dd><bdi>{formatMoney(d.total, d.currency)}</bdi></dd>
+              </div>
+              <div className="mc-row">
+                <dt>{t("myComps.deposit")}</dt><dd><bdi>{formatMoney(d.deposit, d.currency)}</bdi></dd>
+              </div>
+            </>
+          )}
+        </dl>
+      )}
+      {packages.length > 0 && (
+        <div className="mc-packages">
+          {packages.map((text, i) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <span className="mc-pkg" key={`${i}-${text}`}>{text}</span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function MyCompetitionsPage() {
   const { t, i18n } = useTranslation();
@@ -186,13 +244,7 @@ export default function MyCompetitionsPage() {
                   )}
                 </dl>
 
-                {(reg.packages || []).length > 0 && (
-                  <div className="mc-packages">
-                    {reg.packages.map((p) => (
-                      <span className="mc-pkg" key={p}>{packageLabel(p)}</span>
-                    ))}
-                  </div>
-                )}
+                <SignupExtras reg={reg} t={t} packageLabel={packageLabel} />
               </div>
             ))}
           </div>
