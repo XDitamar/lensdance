@@ -5,7 +5,7 @@
 // number in pricing.js must be noticed.
 import { buildOrder, featuresFor, priorityAmount, registrationFields } from "./signupOrder";
 import {
-  DEPOSIT_RATE, SECOND_ROUND_KIND, SECOND_ROUND_PRICES, SECOND_SHOOTER_MODE,
+  DEPOSIT_RATE, PRICE_SETS, SECOND_ROUND_KIND, SECOND_ROUND_PRICES, SECOND_SHOOTER_MODE,
   SECOND_SHOOTER_PACKAGE_IDS, SECOND_SHOOTER_PRIORITY, SECOND_SHOOTER_PRICES, SECOND_SHOOTER_SCOPE,
 } from "../config/pricing";
 import { GRAND_PRIX_CLASSES } from "../config/grandPrix";
@@ -47,6 +47,31 @@ describe("configuration", () => {
     expect(SECOND_ROUND_KIND).toEqual({
       photos: "photo", extended: "photo", video: "video", short: "video", obstacle: "video", short_extended: "video",
     });
+  });
+});
+
+// The abroad table approved on 2026-12-01 (option A for the combined item).
+describe("the approved abroad prices", () => {
+  test.each([
+    ["INTL", { photos: 140, extended: 275, short_extended: 480, video: 455 }, { solo: { photo: 15, video: 35 }, secondShooter: { photo: 45, video: 45 } }],
+    ["EU", { photos: 130, extended: 250, short_extended: 445, video: 415 }, { solo: { photo: 15, video: 35 }, secondShooter: { photo: 40, video: 40 } }],
+    ["UK", { photos: 120, extended: 230, short_extended: 405, video: 370 }, { solo: { photo: 15, video: 30 }, secondShooter: { photo: 35, video: 35 } }],
+  ])("%s", (setName, list, rounds) => {
+    expect(SECOND_SHOOTER_PRICES[setName]).toEqual(list);
+    expect(SECOND_ROUND_PRICES[setName]).toEqual(rounds);
+    expect(featuresFor({ grandPrix: true, secondShooter: true }, setName)).toEqual(ALL_ON);
+  });
+
+  test("every price set that exists has every add-on price", () => {
+    for (const setName of Object.keys(PRICE_SETS)) {
+      expect(Object.keys(SECOND_SHOOTER_PRICES[setName]).sort()).toEqual([...SECOND_SHOOTER_PACKAGE_IDS].sort());
+      expect(Object.keys(SECOND_ROUND_PRICES[setName]).sort()).toEqual(["secondShooter", "solo"]);
+    }
+  });
+
+  test("a visitor in the US pays their own set's amounts, never a mix", () => {
+    const o = one(gp("short_extended", { secondRound: true }), { setName: "INTL", secondShooter: true, priority: true });
+    expect([o.currency, o.total, o.deposit]).toEqual(["USD", 480 + 45 + 33, 223]);
   });
 });
 

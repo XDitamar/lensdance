@@ -293,9 +293,25 @@ export const SECOND_ROUND_KIND = {
   short_extended: "video",
 };
 
+// HOW THE ABROAD ADD-ON NUMBERS WERE SET (approved December 2026). Each is the
+// ILS amount scaled by that set's price / the IL price of a matching package,
+// to the nearest 5:
+//
+//   matching package                     INTL    EU      UK
+//   entryPerson     (photo items)        1.083   1.000   0.917
+//   extendedEntry   (extended, combined) 1.300   1.200   1.100
+//   videoPackage    (video items)        1.467   1.333   1.200
+//
+// The combined item takes the extended-photos ratio, so it stays dearer than the
+// long video in every currency, as it is in ILS. Changing an ILS number does NOT
+// move the others: edit all four sets.
+
 /** Second photographer prices per price set. A set that is missing here is not offered the option. */
 export const SECOND_SHOOTER_PRICES = {
   IL: { photos: 130, extended: 210, short_extended: 370, video: 310 },
+  INTL: { photos: 140, extended: 275, short_extended: 480, video: 455 },
+  EU: { photos: 130, extended: 250, short_extended: 445, video: 415 },
+  UK: { photos: 120, extended: 230, short_extended: 405, video: 370 },
 };
 
 /**
@@ -305,6 +321,9 @@ export const SECOND_SHOOTER_PRICES = {
  */
 export const SECOND_ROUND_PRICES = {
   IL: { solo: { photo: 15, video: 25 }, secondShooter: { photo: 40, video: 30 } },
+  INTL: { solo: { photo: 15, video: 35 }, secondShooter: { photo: 45, video: 45 } },
+  EU: { solo: { photo: 15, video: 35 }, secondShooter: { photo: 40, video: 40 } },
+  UK: { solo: { photo: 15, video: 30 }, secondShooter: { photo: 35, video: 35 } },
 };
 
 /** Used for any country missing from COUNTRY_SETS. */
