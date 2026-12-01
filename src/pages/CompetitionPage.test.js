@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import i18n from "../i18n";
 import CompetitionPage from "./CompetitionPage";
+import { notifyNewRegistration } from "../lib/notify";
 
 jest.mock("../firebase", () => ({ db: {}, auth: {}, app: {} }));
 jest.mock("firebase/firestore", () => ({
@@ -247,6 +248,26 @@ describe("second photographer", () => {
     await submit();
     expect(await screen.findByText("Please choose at least one package.")).toBeInTheDocument();
     expect(addDoc).not.toHaveBeenCalled();
+  });
+
+  test("Alina's alert says who has a second photographer, and what it comes to", async () => {
+    await openForm(ssComp());
+    pickDays(1);
+    click(box);
+    radio("Long video — 310 ₪");
+    await stored();
+    expect(notifyNewRegistration.mock.calls[0][0]).toMatchObject({
+      packages: ["Long video — 310 ₪"], secondShooter: true, grandPrix: [], total: "Total 310 ₪ · Deposit 124 ₪",
+    });
+  });
+
+  test("a normal sign-up sends the alert it always sent", async () => {
+    await openForm([comp("a", "Plain Cup")]);
+    pickDays(1);
+    radio(/^Photos/);
+    await stored();
+    expect(Object.keys(notifyNewRegistration.mock.calls[0][0]).sort()).toEqual(
+      ["classEntry", "competition", "contact", "day", "horse", "packages", "prizeCode", "rider"]);
   });
 
   test("the summary lists each day and the total", async () => {

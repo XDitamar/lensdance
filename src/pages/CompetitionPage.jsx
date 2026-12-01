@@ -557,6 +557,18 @@ export default function CompetitionPage() {
             : labelFor(item))),
           ...(wantsPriority ? [t("pricing.priority.title")] : []),
         ],
+        ...(order.featured ? {
+          grandPrix: order.items.filter((item) => item.grandPrixClass).map((item) => [
+            multiDay && item.day.split(" · ")[0],
+            t(`competition.grandPrix.classes.${item.grandPrixClass}`),
+            item.secondRound && t("competition.summary.secondRound"),
+          ].filter(Boolean).join(" · ")),
+          secondShooter: order.items.some((item) => item.secondShooter),
+          total: t("registrations.totalDeposit", {
+            total: formatMoney(order.total, order.currency),
+            deposit: formatMoney(order.deposit, order.currency),
+          }),
+        } : {}),
       });
     } catch (err) {
       if (err?.code === "permission-denied" || !user) {

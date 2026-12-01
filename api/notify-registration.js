@@ -149,8 +149,15 @@ module.exports = async function handler(req, res) {
   // Labels, not ids: the browser already knows what the rider was shown, and
   // duplicating the pricing catalogue here would be one more thing to keep in
   // step with src/config/pricing.js.
+  // Grand Prix and second photographer: only some competitions send these.
+  const secondShooter = body.secondShooter === true;
+  const total = clean(body.total, 80);
+  const grandPrix = Array.isArray(body.grandPrix)
+    ? body.grandPrix.map((g) => clean(g, 120)).filter(Boolean).slice(0, 14)
+    : [];
+  // A second photographer's package names are longer; cut at 40 they lose the price.
   const packages = Array.isArray(body.packages)
-    ? body.packages.map((p) => clean(p, 40)).filter(Boolean).slice(0, 8)
+    ? body.packages.map((p) => clean(p, secondShooter ? 100 : 40)).filter(Boolean).slice(0, 8)
     : [];
   const site = (process.env.SITE_URL || DEFAULT_SITE).replace(/\/+$/, "");
 
@@ -167,6 +174,9 @@ module.exports = async function handler(req, res) {
     classEntry && `🏁 ${esc(classEntry)}`,
     day && `📅 ${esc(day)}`,
     packages.length > 0 && `📦 ${esc(packages.join(" · "))}`,
+    ...grandPrix.map((g) => `🏆 ${esc(g)}`),
+    secondShooter && "📸 <b>צלם שני</b>",
+    total && `💰 ${esc(total)}`,
     contact && `📱 ${esc(contact)}`,
     prizeCode && `🎁 קוד: ${esc(prizeCode)}`,
   ].filter(Boolean);
