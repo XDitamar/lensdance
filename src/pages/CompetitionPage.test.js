@@ -138,6 +138,15 @@ describe("Grand Prix", () => {
     expect(record).not.toHaveProperty("secondShooter");
   });
 
+  test("the second round's price is announced with its tick", async () => {
+    await openForm(gpComp());
+    pickDays(2);
+    radio(/^Video/, 1);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /^Grand Prix on/ })[1]);
+    expect(screen.getByRole("checkbox", { name: "Add photography of the second round" }))
+      .toHaveAccessibleDescription("Adds 25 ₪");
+  });
+
   test("unticking Grand Prix leaves nothing of the class or the second round", async () => {
     await openForm(gpComp());
     pickDays(1);

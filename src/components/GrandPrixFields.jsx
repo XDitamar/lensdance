@@ -30,9 +30,11 @@ export default function GrandPrixFields({ items, choices, offered, order, onChan
 
   return (
     <div className="sx-gp">
-      {items.map(({ day, packageId, secondShooter }) => {
+      {items.map(({ day, packageId, secondShooter }, i) => {
         const choice = choices[day] || {};
         const price = secondRoundPrice(order.priceSet, packageId, secondShooter, order.mode);
+        // A day's text has spaces, which an id reference cannot: number them.
+        const priceId = `gp-price-${i}`;
         return (
           <div key={day} className="sx-block">
             <label className="sx-row">
@@ -69,19 +71,20 @@ export default function GrandPrixFields({ items, choices, offered, order, onChan
                   ))}
                 </fieldset>
 
-                {offered.secondRound && (
+                {/* A chosen package that takes no second round is not offered one. */}
+                {offered.secondRound && !(packageId && price == null) && (
                   <>
                     <label className="sx-row">
                       <input
                         type="checkbox"
                         checked={!!choice.secondRound}
-                        aria-describedby={`gp-price-${day}`}
+                        aria-describedby={priceId}
                         onChange={(e) => onChange(day, { secondRound: e.target.checked })}
                       />
                       <span>{t("competition.grandPrix.secondRound")}</span>
                     </label>
                     {/* One line, always there, so choosing a package moves nothing. */}
-                    <p className="sx-price" id={`gp-price-${day}`}>
+                    <p className="sx-price" id={priceId}>
                       {price == null
                         ? t("competition.grandPrix.secondRoundNoPackage")
                         : t("competition.grandPrix.secondRoundPrice", { price: formatMoney(price, order.currency) })}
