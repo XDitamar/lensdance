@@ -142,6 +142,8 @@ async function buildCompetitionFile(comp, registrations) {
   const rows = expandRows(registrations);
   const file = await buildRosterXlsx({ title, dateText, registrations: registrations.length }, rows);
   const paid = rows.filter((r) => r.paid).length;
+  const twice = rows.filter((r) => r.secondRound).length;
+  const pairs = rows.filter((r) => r.secondShooter).length;
   return {
     title,
     file,
@@ -150,6 +152,8 @@ async function buildCompetitionFile(comp, registrations) {
       `📋 <b>${esc(title)}</b>`,
       esc(dateText),
       `${registrations.length} נרשמים · ${paid}/${rows.length} שורות עם מקדמה`,
+      // Rows, like the line above: one per rider per day.
+      [twice && `🔁 ${twice} עם סיבוב שני`, pairs && `📸 ${pairs} עם צלם שני`].filter(Boolean).join(" · "),
     ].filter(Boolean).join("\n"),
     registrations: registrations.length,
     rows: rows.length,

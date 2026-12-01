@@ -39,8 +39,39 @@ const PACKAGE_LABELS = {
   photos: "תמונות",
   video: "סרטון",
   short: "סרטון קצר (עד 15 שניות)",
+  extended: "תמונות, חבילה מורחבת",
+  obstacle: "מכשול אחד",
+  // Sold only with a second photographer.
+  short_extended: "סרטון קצר + תמונות מורחבות",
   priority: "מסירה מהירה",
 };
+
+/** The form's Hebrew class names (src/locales/he.json); a test fails if they differ. */
+const GRAND_PRIX_LABELS = {
+  gp85: "גראנד פרי ילדים 85 ס״מ (עד גיל 12)",
+  gp100: "גראנד פרי ילדים 1.00 מ׳ (עד גיל 14)",
+  gp115: "גראנד פרי נוער 1.15 מ׳ (עד גיל 18)",
+  gp125: "גראנד פרי צ׳לנג׳ 1.25 מ׳",
+};
+
+/**
+ * Grand Prix and second photographer for one row: `chosen` is where the class
+ * and second round are stored (the registration, or one of its days).
+ * The class the rider typed stays; the entry number is still read from it alone,
+ * so a number inside the Grand Prix name can never be taken for it. On a Grand
+ * Prix row the class is already known, so a lone number there is the entry number.
+ */
+function optionsOf(r, chosen, shooter) {
+  const typed = text(r.classEntry);
+  const gp = GRAND_PRIX_LABELS[chosen.grandPrixClass] || "";
+  const lone = gp && /^\d{1,4}$/.test(typed) ? Number(typed) : null;
+  return {
+    cls: [gp, typed].filter(Boolean).join(" · "),
+    number: lone ?? parseClassEntry(r.classEntry).number,
+    secondRound: !!gp && chosen.secondRound === true,
+    secondShooter: shooter,
+  };
+}
 
 const packageLabel = (id) => PACKAGE_LABELS[id] || String(id || "");
 
@@ -93,8 +124,9 @@ function parseClassEntry(raw) {
  *
  * Reads only fields the sign-up form writes (see CompetitionPage.jsx):
  *   riderName, horseName, classEntry, contact, location, horseCount, day, days,
- *   packages, dayPackages [{day, package}], depositPaid, userEmail,
- *   publishPermission, receiptWanted.
+ *   packages, dayPackages [{day, package, packageId?, grandPrixClass?,
+ *   secondRound?, secondShooter?}], grandPrixClass, secondRound, secondShooter,
+ *   depositPaid, userEmail, publishPermission, receiptWanted.
  */
 function expandRows(registrations) {
   const rows = [];
@@ -109,8 +141,6 @@ function expandRows(registrations) {
     const base = {
       rider: text(r.riderName) || text(r.userName),
       horse: text(r.horseName),
-      cls: text(r.classEntry),
-      number: parseClassEntry(r.classEntry).number,
       paid: r.depositPaid === true,
       contact: text(r.contact),
       email: text(r.userEmail),
@@ -128,13 +158,19 @@ function expandRows(registrations) {
         const s = splitDay(d);
         return [s.label, s.date];
       }));
+      /* Chosen once for the sign-up, the second photographer covers every day;
+         chosen per day, only the days that say so. */
+      const flagged = perDay.some((d) => d.secondShooter === true);
       for (const d of perDay) {
         const day = text(d.day);
+        // A stored id gives Alina the Hebrew name; older days only have the label.
+        const name = (d.packageId && PACKAGE_LABELS[d.packageId]) || text(d.package);
         rows.push({
           ...base,
+          ...optionsOf(r, d, !!r.secondShooter && (!flagged || d.secondShooter === true)),
           day,
           sortDate: dates.get(day) || "",
-          pack: [text(d.package), ...priorityTag].filter(Boolean).join(" + "),
+          pack: [name, ...priorityTag].filter(Boolean).join(" + "),
         });
       }
     } else {
@@ -146,6 +182,7 @@ function expandRows(registrations) {
       for (const d of days) {
         rows.push({
           ...base,
+          ...optionsOf(r, r, !!r.secondShooter),
           day: d.label,
           sortDate: d.date,
           pack: [...plain, ...priorityTag].join(" + "),
@@ -196,7 +233,7 @@ const colName = (n) => {
 };
 
 // Cell style ids, see STYLES below.
-const S = { DEFAULT: 0, HEADER: 1, BODY: 2, TITLE: 3, PAID: 4, UNPAID: 5, SUB: 6, CENTER: 7 };
+const S = { DEFAULT: 0, HEADER: 1, BODY: 2, TITLE: 3, PAID: 4, UNPAID: 5, SUB: 6, CENTER: 7, FLAG: 8 };
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -207,19 +244,20 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
 <font><sz val="10"/><color rgb="FF6B5A4A"/><name val="Arial"/></font>
 </fonts>
-<fills count="5">
+<fills count="6">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FF4A3525"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFEAF3DE"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFFFF0EE"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFE9A8"/><bgColor indexed="64"/></patternFill></fill>
 </fills>
 <borders count="2">
 <border><left/><right/><top/><bottom/><diagonal/></border>
 <border><left style="thin"><color rgb="FFD7C9B8"/></left><right style="thin"><color rgb="FFD7C9B8"/></right><top style="thin"><color rgb="FFD7C9B8"/></top><bottom style="thin"><color rgb="FFD7C9B8"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="9">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
@@ -228,6 +266,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -237,57 +276,54 @@ const cell = (c, r, value, style) =>
     ? `<c r="${colName(c)}${r}" s="${style}"/>`
     : `<c r="${colName(c)}${r}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
 
-// header, width (characters)
-const COLUMNS = [
-  ["#", 5],
-  ["מס' עלייה", 10],
-  ["מקצה", 20],
-  ["רוכב/ת", 22],
-  ["סוס", 18],
-  ["חבילה", 26],
-  ["מקדמה", 11],
-  ["טלפון", 16],
-  ["אימייל", 26],
-  ["פרסום", 11],
-  ["קבלה", 8],
-  ["הערות", 22],
-  ["צולם ✓", 9],
+// header, width (characters), what goes in the cell and how it looks
+const column = (header, width, value, style) => ({ header, width, value, style });
+const BEFORE_TICK = [
+  column("#", 5, (row, i) => String(i + 1), () => S.CENTER),
+  column("מס' עלייה", 10, (row) => (row.number == null ? "" : String(row.number)), () => S.CENTER),
+  column("מקצה", 20, (row) => row.cls, () => S.BODY),
+  column("רוכב/ת", 22, (row) => row.rider, () => S.BODY),
+  column("סוס", 18, (row) => row.horse, () => S.BODY),
+  column("חבילה", 26, (row) => row.pack, () => S.BODY),
+  column("מקדמה", 11, (row) => (row.paid ? "שולם" : "טרם שולם"), (row) => (row.paid ? S.PAID : S.UNPAID)),
+  column("טלפון", 16, (row) => row.contact, () => S.BODY),
+  column("אימייל", 26, (row) => row.email, () => S.BODY),
+  column("פרסום", 11, (row) => row.publish, () => S.CENTER),
+  column("קבלה", 8, (row) => row.receipt, () => S.CENTER),
+  column("הערות", 22, (row) => row.note, () => S.BODY),
 ];
+const TICK = column("צולם ✓", 9, () => "", () => S.CENTER);
+
+/* Who to shoot twice, and who has a second photographer. Added only when some
+   row in the competition needs them, so every other file looks as it did. */
+const flag = (header, key) => ({
+  key,
+  ...column(header, 11, (row) => (row[key] ? "כן" : ""), (row) => (row[key] ? S.FLAG : S.CENTER)),
+});
+const FLAGS = [flag("סיבוב שני", "secondRound"), flag("צלם שני", "secondShooter")];
+
+const columnsFor = (rows) => [...BEFORE_TICK, ...FLAGS.filter((f) => rows.some((r) => r[f.key])), TICK];
 
 const HEADER_ROW = 4;
 
 /** One day's table as the XML of a worksheet. */
-function sheetXml(title, subtitle, rows) {
+function sheetXml(title, subtitle, rows, columns) {
   const paidCount = rows.filter((r) => r.paid).length;
   const lines = [];
   lines.push(`<row r="1" ht="24" customHeight="1">${cell(0, 1, title, S.TITLE)}</row>`);
   lines.push(`<row r="2">${cell(0, 2, `${subtitle ? `${subtitle} · ` : ""}${rows.length} רוכבים · ${paidCount} שילמו מקדמה`, S.SUB)}</row>`);
   lines.push(
-    `<row r="${HEADER_ROW}" ht="30" customHeight="1">${COLUMNS.map(([h], i) => cell(i, HEADER_ROW, h, S.HEADER)).join("")}</row>`
+    `<row r="${HEADER_ROW}" ht="30" customHeight="1">${columns.map((col, i) => cell(i, HEADER_ROW, col.header, S.HEADER)).join("")}</row>`
   );
 
   rows.forEach((row, i) => {
     const r = HEADER_ROW + 1 + i;
-    const cells = [
-      cell(0, r, String(i + 1), S.CENTER),
-      cell(1, r, row.number == null ? "" : String(row.number), S.CENTER),
-      cell(2, r, row.cls, S.BODY),
-      cell(3, r, row.rider, S.BODY),
-      cell(4, r, row.horse, S.BODY),
-      cell(5, r, row.pack, S.BODY),
-      cell(6, r, row.paid ? "שולם" : "טרם שולם", row.paid ? S.PAID : S.UNPAID),
-      cell(7, r, row.contact, S.BODY),
-      cell(8, r, row.email, S.BODY),
-      cell(9, r, row.publish, S.CENTER),
-      cell(10, r, row.receipt, S.CENTER),
-      cell(11, r, row.note, S.BODY),
-      cell(12, r, "", S.CENTER),
-    ];
+    const cells = columns.map((col, c) => cell(c, r, col.value(row, i), col.style(row)));
     lines.push(`<row r="${r}" ht="22" customHeight="1">${cells.join("")}</row>`);
   });
 
   const lastRow = Math.max(HEADER_ROW + rows.length, HEADER_ROW);
-  const lastCol = colName(COLUMNS.length - 1);
+  const lastCol = colName(columns.length - 1);
 
   return {
     lastRow,
@@ -297,7 +333,7 @@ function sheetXml(title, subtitle, rows) {
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
 <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="${HEADER_ROW}" topLeftCell="A${HEADER_ROW + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="18"/>
-<cols>${COLUMNS.map(([, w], i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
+<cols>${columns.map((col, i) => `<col min="${i + 1}" max="${i + 1}" width="${col.width}" customWidth="1"/>`).join("")}</cols>
 <sheetData>${lines.join("")}</sheetData>
 <autoFilter ref="A${HEADER_ROW}:${lastCol}${lastRow}"/>
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
@@ -328,9 +364,10 @@ async function buildRosterXlsx(meta, rows) {
   if (days.length === 0) days = [{ key: "", label: "ללא נרשמים", date: "", rows: [] }];
 
   const taken = new Set();
+  const columns = columnsFor(rows);
   const sheets = days.map((d) => {
     const name = sheetName(d.date ? `${d.label} ${shortDate(d.date)}` : d.label, taken);
-    const built = sheetXml(`${meta.title} — ${d.label}`, meta.dateText, d.rows);
+    const built = sheetXml(`${meta.title} — ${d.label}`, meta.dateText, d.rows, columns);
     return { name, ...built };
   });
 
@@ -376,4 +413,4 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-module.exports = { expandRows, groupByDay, parseClassEntry, buildRosterXlsx, PACKAGE_LABELS };
+module.exports = { expandRows, groupByDay, parseClassEntry, buildRosterXlsx, PACKAGE_LABELS, GRAND_PRIX_LABELS };
