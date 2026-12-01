@@ -1,0 +1,46 @@
+/* src/components/SignupExtras.css
+   The Grand Prix, second photographer and order summary parts of /register. The
+   form's own look (linen, camel hairlines, Arial, Georgia for values) and what a
+   phone needs: 44px rows, a visible focus ring. Controls sit at the start of
+   their line, away from the floating buttons tucked on the left edge. The page
+   is light-only, so there is no dark variant. */
+
+.sx-gp { display: grid; gap: 10px; }
+.sx-block { border: 1px solid #E2D9CE; background: #FDFAF5; padding: 4px 14px; }
+
+.sx-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4A3525;
+  cursor: pointer;
+}
+.sx-row input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: #B2967D; }
+.sx-row input:focus-visible { outline: 2px solid #4A3525; outline-offset: 2px; }
+
+.sx-inner { border-top: 1px solid #EDE8DF; padding: 8px 0; }
+.sx-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sx-set legend { font-family: Arial, sans-serif; font-size: 11px; color: #7A5F48; padding: 0; margin-bottom: 2px; }
+
+/* Under the second-round box, lined up with its text. */
+.sx-price { margin: -6px 0 6px; padding-inline-start: 28px; min-height: 1.6em; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.6; color: #7A5F48; }
+.sx-hint { margin: 4px 0; font-family: Arial, sans-serif; font-size: 11px; line-height: 1.7; color: #7A6858; }
+
+.sx-shooter { border: 1px solid #B2967D; background: #FDFAF5; padding: 4px 14px; }
+.sx-shooter .sx-hint { margin: -6px 0 6px; padding-inline-start: 28px; }
+
+.sx-summary { margin-bottom: 24px; padding: 14px 16px 10px; border: 1px solid #D7C9B8; background: #FDFAF5; color: #4A3525; }
+.sx-title { margin: 0 0 6px; font-family: Georgia, serif; font-size: 16px; font-weight: 400; color: #2C1E12; }
+.sx-summary dl { margin: 0; }
+.sx-line { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border-top: 1px solid #EDE8DF; font-family: Arial, sans-serif; font-size: 13px; line-height: 1.5; }
+.sx-line dt { display: flex; flex-direction: column; min-width: 0; }
+.sx-line dt small { font-size: 11px; color: #7A5F48; }
+.sx-line dd { margin: 0; white-space: nowrap; font-family: Georgia, serif; font-size: 14px; }
+.sx-day { font-family: Georgia, serif; color: #2C1E12; }
+.sx-total { font-weight: 700; color: #2C1E12; border-top-color: #B2967D; }
+.sx-total dd { font-size: 17px; }
+.sx-deposit dd, .sx-deposit dt { color: #3B6D11; }

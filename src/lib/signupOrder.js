@@ -62,16 +62,18 @@ export function priorityAmount(setName, withSecondShooter, rule = SECOND_SHOOTER
   return Math.round(base * PRIORITY_RATE);
 }
 
-/** One day's package price, without the second round. */
-function packageAmount(setName, packageId, secondShooter, mode) {
+/** One day's package price, without the second round. Also what the list prints. */
+export function packagePrice(setName, packageId, secondShooter, mode = SECOND_SHOOTER_MODE) {
   if (!secondShooter) return regularAmount(setName, packageId);
   const own = SECOND_SHOOTER_PRICES[setName][packageId];
   return mode === "add" ? own + regularAmount(setName, packageId) : own;
 }
 
-function secondRoundAmount(setName, packageId, secondShooter, mode) {
+/** The second round's surcharge for one package, or null when there is none to offer. */
+export function secondRoundPrice(setName, packageId, secondShooter, mode = SECOND_SHOOTER_MODE) {
   const kind = SECOND_ROUND_KIND[packageId];
   const prices = SECOND_ROUND_PRICES[setName];
+  if (!kind || !prices) return null;
   if (!secondShooter) return prices.solo[kind];
   return mode === "add" ? prices.secondShooter[kind] + prices.solo[kind] : prices.secondShooter[kind];
 }
@@ -106,8 +108,8 @@ export function buildOrder({
       && packageId && SECOND_ROUND_KIND[packageId]);
 
     const amount = packageId
-      ? packageAmount(setName, packageId, second, rules.mode)
-        + (secondRound ? secondRoundAmount(setName, packageId, second, rules.mode) : 0)
+      ? packagePrice(setName, packageId, second, rules.mode)
+        + (secondRound ? secondRoundPrice(setName, packageId, second, rules.mode) : 0)
       : 0;
 
     return { day, packageId, grandPrixClass, secondRound, secondShooter: second, amount };

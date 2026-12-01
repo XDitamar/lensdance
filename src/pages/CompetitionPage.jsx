@@ -28,6 +28,13 @@ import { clearRef } from "../lib/referral";
 import { getWhatsAppInternational } from "../config/contact";
 import { PRIZE_WHEEL } from "../config/features";
 import { PRIZE_WHEEL_UNTIL, dmy, wheelOpen } from "../config/prizes";
+import { SECOND_SHOOTER_PACKAGE_IDS, SECOND_SHOOTER_SCOPE, formatMoney } from "../config/pricing";
+import {
+  REGULAR_PACKAGE_IDS, buildOrder, featuresFor, packagePrice, priorityAmount, registrationFields,
+} from "../lib/signupOrder";
+import GrandPrixFields from "../components/GrandPrixFields";
+import SignupSummary from "../components/SignupSummary";
+import "../components/SignupExtras.css";
 
 // The packages come from useGeoPrice: amounts/currency per the visitor's
 // country (src/config/pricing.js), wording per their language
@@ -43,6 +50,19 @@ import { PRIZE_WHEEL_UNTIL, dmy, wheelOpen } from "../config/prizes";
    change with every event, so hardcoding three names was right by coincidence
    at best. The stored value stays the Hebrew day name here, because that is
    what every registration made before this change already contains. */
+/* Each regular package's short name is its price card's title. */
+const CARD_OF = {
+  photos: "perEntry",
+  extended: "extendedEntry",
+  video: "videoPackage",
+  short: "shortVideo",
+  obstacle: "obstacleVideo",
+};
+
+/** Only the entries of a { day: packageId } map whose package is on `list`. */
+const onList = (dayPackages, list) =>
+  Object.fromEntries(Object.entries(dayPackages).filter(([, id]) => list.includes(id)));
+
 const FALLBACK_DAYS = [
   { value: "חמישי", key: "thursday" },
   { value: "שישי",  key: "friday" },
@@ -141,6 +161,11 @@ export default function CompetitionPage() {
     underAge: false,
   });
   const [wantsPriority, setWantsPriority] = useState(false);
+  /* Grand Prix and second photographer, for competitions that switch them on.
+     Kept apart from `form`, which is written to the registration as it is. What
+     is actually priced and stored is decided by buildOrder(). */
+  const [choices, setChoices] = useState({}); // by day: grandPrix, grandPrixClass, secondRound, secondShooter
+  const [secondShooter, setSecondShooter] = useState(false); // once per sign-up (SECOND_SHOOTER_SCOPE "order")
   /** Which package's "?" is open. One at a time — this is a form, not a menu. */
   const [openPkg, setOpenPkg] = useState(null);
   const [submitted, setSubmitted] = useState(false);
@@ -219,7 +244,17 @@ export default function CompetitionPage() {
      belong to the other event. Clearing it is better than silently submitting
      a day that is not in this competition at all. */
   useEffect(() => {
-    setForm((f) => (f.day.length ? { ...f, day: [] } : f));
+    setForm((f) => {
+      /* A package that only the second photographer sells must not travel to
+         another competition either. */
+      const packages = f.packages.filter((id) => REGULAR_PACKAGE_IDS.includes(id));
+      const dayPackages = onList(f.dayPackages, REGULAR_PACKAGE_IDS);
+      const same = !f.day.length && packages.length === f.packages.length
+        && Object.keys(dayPackages).length === Object.keys(f.dayPackages).length;
+      return same ? f : { ...f, day: [], packages, dayPackages };
+    });
+    setChoices({});
+    setSecondShooter(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.competitionId]);
 
@@ -266,7 +301,18 @@ export default function CompetitionPage() {
      the deposit maths, the priority tally) expects `packages` to be a list,
      and the add-on is appended to it at submit time. A single choice is a
      rule about the form, not a change to the record's shape. */
-  const toggleDay = value => setForm(f => {
+  /* Unticking a day also forgets its Grand Prix choices. */
+  const toggleDay = value => {
+    if (form.day.includes(value)) {
+      setChoices(c => {
+        const next = { ...c };
+        delete next[value];
+        return next;
+      });
+    }
+    pickDay(value);
+  };
+  const pickDay = value => setForm(f => {
     const on = f.day.includes(value);
     // Unticking a day takes its package with it, so a choice cannot survive
     // for a day nobody is attending.
@@ -313,9 +359,74 @@ export default function CompetitionPage() {
      package ids, so a per-day order is flattened to the distinct packages it
      contains. The day-by-day detail rides along separately in `dayPackages`
      and nothing is forced to understand it. */
-  const orderedPackages = multiDay
-    ? [...new Set(form.day.map((d) => form.dayPackages[d]).filter(Boolean))]
-    : form.packages;
+  const features = featuresFor(chosenComp, prices.setName);
+  /* What is being ordered and what it costs: the one function behind the list
+     below, the summary, the deposit and the stored record. */
+  const order = buildOrder({
+    days: form.day,
+    choices: Object.fromEntries(form.day.map((d) => [
+      d, { ...choices[d], packageId: multiDay ? form.dayPackages[d] : form.packages[0] },
+    ])),
+    secondShooter,
+    priority: wantsPriority,
+    features,
+    setName: prices.setName,
+  });
+  const orderedPackages = [...new Set(order.items.map((i) => i.packageId).filter(Boolean))];
+
+  const setChoice = (day, patch) => setChoices(c => ({ ...c, [day]: { ...c[day], ...patch } }));
+
+  /** Is the second photographer's list the one on offer for this day? */
+  const shooterFor = (day) => features.secondShooter
+    && (SECOND_SHOOTER_SCOPE === "day" ? !!choices[day]?.secondShooter : secondShooter);
+
+  /** A second-photographer package as the list prints it, price included. */
+  const shooterLabel = (id) => t("competition.secondShooter.priced", {
+    name: t(`competition.secondShooter.names.${id}`),
+    price: formatMoney(packagePrice(prices.setName, id, true), prices.currencyCode),
+  });
+  const listFor = (day) => (shooterFor(day)
+    ? SECOND_SHOOTER_PACKAGE_IDS.map((id) => ({ id, label: shooterLabel(id) }))
+    : packages);
+
+  /** The label stored per day and sent to Alina: what the rider saw. */
+  const labelFor = (item) => {
+    if (!item.packageId) return "";
+    if (item.secondShooter) return shooterLabel(item.packageId);
+    return prices.packages.find((p) => p.id === item.packageId)?.label || item.packageId;
+  };
+  const nameOf = (item) => (item.secondShooter
+    ? t(`competition.secondShooter.names.${item.packageId}`)
+    : prices[CARD_OF[item.packageId]]?.title || item.packageId);
+
+  /* Ticking or unticking the second photographer changes the price list. A
+     choice that is on both lists stays; any other is cleared. */
+  const toggleShooter = (on, day) => {
+    const perDay = SECOND_SHOOTER_SCOPE === "day";
+    const list = on ? SECOND_SHOOTER_PACKAGE_IDS : REGULAR_PACKAGE_IDS;
+    if (perDay) setChoice(day, { secondShooter: on });
+    else setSecondShooter(on);
+    setForm(f => {
+      const dayPackages = perDay
+        ? { ...f.dayPackages, ...(list.includes(f.dayPackages[day]) ? {} : { [day]: "" }) }
+        : onList(f.dayPackages, list);
+      const single = !perDay || f.day.length < 2;
+      return { ...f, dayPackages, packages: single ? f.packages.filter((id) => list.includes(id)) : f.packages };
+    });
+  };
+  const shooterBox = (day) => (
+    <div className="sx-shooter">
+      <label className="sx-row">
+        <input
+          type="checkbox"
+          checked={!!shooterFor(day)}
+          onChange={(e) => toggleShooter(e.target.checked, day)}
+        />
+        <span>{t("competition.secondShooter.toggle")}</span>
+      </label>
+      <p className="sx-hint">{t("competition.secondShooter.hint")}</p>
+    </div>
+  );
 
   const validate = () => {
     if (comps.length > 0 && !form.competitionId) return t("competition.errors.choose");
@@ -329,10 +440,9 @@ export default function CompetitionPage() {
     /* With several days, every day needs an answer — a rider who filled in
        Friday and scrolled past Saturday has not finished, and finding that out
        from Alina two days later is worse than finding it out here. */
-    if (multiDay) {
-      if (form.day.some((d) => !form.dayPackages[d])) return t("competition.errors.packagesPerDay");
-    } else if (form.packages.length === 0) {
-      return t("competition.errors.packages");
+    if (order.missingClass.length) return t("competition.errors.grandPrixClass");
+    if (order.items.some((i) => !i.packageId)) {
+      return t(multiDay ? "competition.errors.packagesPerDay" : "competition.errors.packages");
     }
     if (!form.contact.trim())   return t("competition.errors.contact");
     if (!form.receiptWanted)    return t("competition.errors.receipt");
@@ -373,6 +483,9 @@ export default function CompetitionPage() {
         }
       }
 
+      // Empty for a competition with no switch on: its record is unchanged.
+      const { fields, dayExtras } = registrationFields(order);
+
       const created = await addDoc(collection(db, "registrations"), {
         ...form,
         /* Days go in as one string, the way every registration ever written
@@ -394,10 +507,10 @@ export default function CompetitionPage() {
            admin list can print it without consulting the pricing catalogue.
            Empty on a one-day sign-up. */
         dayPackages: multiDay
-          ? form.day.map((d) => ({
-              day: d.split(" · ")[0],
-              package: prices.packages.find((p) => p.id === form.dayPackages[d])?.label
-                || form.dayPackages[d] || "",
+          ? order.items.map((item, i) => ({
+              day: item.day.split(" · ")[0],
+              package: labelFor(item),
+              ...dayExtras[i],
             }))
           : [],
         // The title is what the admin list groups by, and it is written once
@@ -409,6 +522,8 @@ export default function CompetitionPage() {
         ...(appliedPrize ? { prizeCode: appliedPrize.code } : {}),
         // Only when the customer came through a friend, so every other sign-up is stored exactly as before.
         ...(referredBy ? { referredBy } : {}),
+        // Grand Prix, second photographer, total and deposit, when they apply.
+        ...fields,
         userId: user?.uid || null,
         userEmail: user?.email || null,
         userName: user?.displayName || null,
@@ -437,15 +552,9 @@ export default function CompetitionPage() {
         // Per day when there is more than one, so the alert says what was
         // ordered for which date rather than a bag of packages.
         packages: [
-          ...(multiDay
-            ? form.day.map((d) => {
-                const label = prices.packages.find((p) => p.id === form.dayPackages[d])?.label
-                  || form.dayPackages[d] || "";
-                return `${d.split(" · ")[0]}: ${label}`;
-              })
-            : form.packages.map(
-                (id) => prices.packages.find((p) => p.id === id)?.label || id
-              )),
+          ...order.items.map((item) => (multiDay
+            ? `${item.day.split(" · ")[0]}: ${labelFor(item)}`
+            : labelFor(item))),
           ...(wantsPriority ? [t("pricing.priority.title")] : []),
         ],
       });
@@ -772,6 +881,15 @@ export default function CompetitionPage() {
           <input style={s.input} type="text" value={form.classEntry}
             placeholder={t("competition.classPlaceholder")}
             onChange={set("classEntry")} />
+          {features.grandPrix && (
+            <GrandPrixFields
+              items={order.items}
+              choices={choices}
+              offered={features}
+              order={order}
+              onChange={setChoice}
+            />
+          )}
         </Field>
 
         {/* The deposit amount used to be typed in here by the rider, which
@@ -813,6 +931,8 @@ export default function CompetitionPage() {
             </p>
           )}
 
+          {features.secondShooter && SECOND_SHOOTER_SCOPE !== "day" && shooterBox()}
+
           {(multiDay ? form.day : [null]).map((dayValue) => (
             <div key={dayValue || "single"} style={multiDay ? {
               border: "1px solid #E2D9CE", padding: "14px 16px", marginBottom: 14, background: "#FDFAF5",
@@ -822,7 +942,9 @@ export default function CompetitionPage() {
                   {dayValue.split(" · ")[0]}
                 </div>
               )}
-              {packages.map(pkg => {
+              {features.secondShooter && SECOND_SHOOTER_SCOPE === "day" && (dayValue || form.day[0])
+                && shooterBox(dayValue || form.day[0])}
+              {listFor(dayValue || form.day[0]).map(pkg => {
             const open = openPkg === `${dayValue || ""}|${pkg.id}`;
             const lines = Array.isArray(pkg.includes) ? pkg.includes : [];
             const chosen = dayValue
@@ -898,7 +1020,11 @@ export default function CompetitionPage() {
             riders claim places. */}
         <Field label={t("competition.priorityLabel")}>
           <p style={{ fontFamily: "Arial,sans-serif", fontSize: 10, color: "#8A7868", marginBottom: 10, lineHeight: 1.65 }}>
-            {priorityPackage?.label || prices.priority.sub}
+            {order.items.some((i) => i.secondShooter)
+              ? t("pricing.packages.priority", {
+                  price: formatMoney(priorityAmount(prices.setName, true), prices.currencyCode),
+                })
+              : priorityPackage?.label || prices.priority.sub}
           </p>
 
           {slots && (
@@ -942,6 +1068,10 @@ export default function CompetitionPage() {
             </label>
           ))}
         </Field>
+
+        {order.featured && order.items.length > 0 && (
+          <SignupSummary order={order} nameOf={nameOf} giftAttached={!!appliedPrize} />
+        )}
 
         {/* A prize won earlier, attached to this order. Directly under the
             packages (and the priority add-on), above contact and the submit

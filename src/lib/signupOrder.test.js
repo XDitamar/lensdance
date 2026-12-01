@@ -3,7 +3,9 @@
 //
 // Amounts here are the ILS prices Alina gave, written out on purpose: a changed
 // number in pricing.js must be noticed.
-import { buildOrder, featuresFor, priorityAmount, registrationFields } from "./signupOrder";
+import {
+  buildOrder, featuresFor, packagePrice, priorityAmount, registrationFields, secondRoundPrice,
+} from "./signupOrder";
 import {
   DEPOSIT_RATE, PRICE_SETS, SECOND_ROUND_KIND, SECOND_ROUND_PRICES, SECOND_SHOOTER_MODE,
   SECOND_SHOOTER_PACKAGE_IDS, SECOND_SHOOTER_PRIORITY, SECOND_SHOOTER_PRICES, SECOND_SHOOTER_SCOPE,
@@ -228,6 +230,22 @@ describe("which add-ons a competition offers", () => {
   test("a price set with no add-on prices offers neither paid add-on (never a price of zero)", () => {
     expect(featuresFor({ grandPrix: true, secondShooter: true }, "NO-SUCH-SET"))
       .toEqual({ grandPrix: true, secondRound: false, secondShooter: false });
+  });
+});
+
+describe("the prices printed next to each choice", () => {
+  test("match what the order charges", () => {
+    expect(packagePrice("IL", "photos", false, "replace")).toBe(60);
+    expect(packagePrice("IL", "photos", true, "replace")).toBe(130);
+    expect(packagePrice("IL", "photos", true, "add")).toBe(190);
+    expect(secondRoundPrice("IL", "video", false, "replace")).toBe(25);
+    expect(secondRoundPrice("IL", "photos", true, "replace")).toBe(40);
+    expect(secondRoundPrice("IL", "photos", true, "add")).toBe(55);
+  });
+
+  test("a package with no second round, or none chosen, has no second-round price", () => {
+    expect(secondRoundPrice("IL", null, false, "replace")).toBeNull();
+    expect(secondRoundPrice("IL", "priority", false, "replace")).toBeNull();
   });
 });
 

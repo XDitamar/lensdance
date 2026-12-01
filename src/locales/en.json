@@ -741,7 +741,8 @@
       "priorityTaken": "The last priority place went while you were filling this in. Choose \"No\" and send the sign-up — everything else is saved.",
       "choose": "Pick a competition.",
       "already": "You're already signed up to this competition. Message Alina to change anything.",
-      "packagesPerDay": "Choose a package for each day you selected"
+      "packagesPerDay": "Choose a package for each day you selected",
+      "grandPrixClass": "Choose a Grand Prix class, or untick Grand Prix."
     },
     "days": {
       "thursday": "Thursday",
@@ -802,6 +803,43 @@
       "applied": "Your friend's code <c>{{code}}</c> is attached to this order.",
       "appliedNote": "The friend who invited you gets a spin of the wheel once your deposit is confirmed.",
       "remove": "Remove code"
+    },
+    "grandPrix": {
+      "toggle": "Grand Prix",
+      "toggleDay": "Grand Prix on {{day}}",
+      "pickDay": "Choose a competition day to pick a Grand Prix class.",
+      "classLabel": "Choose a class",
+      "entryHint": "Write your entry number (if you have one) in the box above.",
+      "secondRound": "Add photography of the second round",
+      "secondRoundPrice": "Adds {{price}}",
+      "secondRoundNoPackage": "The price appears once you choose a package.",
+      "classes": {
+        "gp85": "85 cm Children Grand Prix (U12)",
+        "gp100": "1.00 m Children Grand Prix (U14)",
+        "gp115": "1.15 m Junior Grand Prix (U18)",
+        "gp125": "1.25 m Grand Prix Challenge"
+      }
+    },
+    "secondShooter": {
+      "toggle": "I want a second photographer",
+      "hint": "The package prices update to match.",
+      "priced": "{{name}} — {{price}}",
+      "names": {
+        "photos": "Photos, standard package",
+        "extended": "Photos, extended package",
+        "short_extended": "Short video + extended photos",
+        "video": "Long video"
+      }
+    },
+    "summary": {
+      "title": "Order summary",
+      "secondRound": "Second round",
+      "secondShooter": "Includes a second photographer",
+      "pending": "No package chosen yet",
+      "total": "Total",
+      "deposit": "Deposit ({{percent}}%)",
+      "balance": "Balance on delivery",
+      "beforeGift": "This is the amount before your wheel gift."
     }
   },
   "quote": {
