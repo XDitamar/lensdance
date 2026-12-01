@@ -22,7 +22,6 @@ import {
   PHOTOS_STANDARD,
   PHOTOS_EXTENDED,
   PHOTOS_BW,
-  PRIORITY_RATE,
   PRIORITY_SLOTS,
   DEPOSIT_RATE,
   formatMoney,
@@ -33,6 +32,7 @@ import {
 // prevention makes a plain localStorage call raise, and a raise in here would
 // blank every page that shows a price. See src/lib/safeStorage.js.
 import { readStored, removeStored, writeStored } from "../lib/safeStorage";
+import { priorityAmount } from "../lib/signupOrder";
 
 const COUNTRY_KEY = "ld_country"; // sessionStorage — the detected country
 export const COUNTRY_OVERRIDE_KEY = "ld_country_override"; // localStorage — admin's choice
@@ -91,7 +91,8 @@ export function detectCountry() {
  * consumed, except the strings now come from i18n instead of a hardcoded table.
  */
 function buildPrices(t, setName) {
-  const set = PRICE_SETS[setName] || PRICE_SETS[DEFAULT_SET];
+  if (!PRICE_SETS[setName]) setName = DEFAULT_SET;
+  const set = PRICE_SETS[setName];
   const m = (key) => formatMoney(set.amounts[key], set.currency);
 
   const card = (key, vars) => ({
@@ -153,12 +154,12 @@ function buildPrices(t, setName) {
     priority: {
       title: t("pricing.priority.title"),
       label: t("pricing.priority.label", {
-        price: formatMoney(Math.round(set.amounts.entryPerson * PRIORITY_RATE), set.currency),
+        price: formatMoney(priorityAmount(setName, false), set.currency),
       }),
       sub: t("pricing.priority.sub"),
       slots: t("pricing.priority.slots", { count: PRIORITY_SLOTS }),
       addon: t("pricing.priority.addon"),
-      amount: Math.round(set.amounts.entryPerson * PRIORITY_RATE),
+      amount: priorityAmount(setName, false),
     },
 
     /* One deposit line, reused by the cards, the sign-up form and the terms. */
@@ -224,7 +225,7 @@ function buildPrices(t, setName) {
         // would contradict the real number as soon as one was taken.
         id: "priority",
         label: t("pricing.packages.priority", {
-          price: formatMoney(Math.round(set.amounts.entryPerson * PRIORITY_RATE), set.currency),
+          price: formatMoney(priorityAmount(setName, false), set.currency),
         }),
       },
     ],

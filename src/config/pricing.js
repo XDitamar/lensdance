@@ -253,6 +253,60 @@ export const PRIORITY_SLOTS = 5;
  */
 export const DEPOSIT_RATE = 0.4;
 
+/* ── Second photographer and Grand Prix second round ────────────────────── */
+//
+// Both are OFF unless the competition record switches them on. The total and
+// the deposit are worked out in src/lib/signupOrder.js, from these numbers.
+
+/**
+ * What ticking "second photographer" does.
+ *   "replace"  its own price list takes the place of the regular one.
+ *   "add"      the regular price of the same item is charged as well.
+ * "replace" is waiting for Alina's confirmation.
+ */
+export const SECOND_SHOOTER_MODE = "replace";
+
+/**
+ * "order": chosen once per sign-up and covers all its days.
+ * "day":   chosen separately for each day.
+ */
+export const SECOND_SHOOTER_SCOPE = "order";
+
+/**
+ * What priority costs on a second-photographer sign-up.
+ *   "regular"        the same add-on as always (PRIORITY_RATE of the standard
+ *                    photo package).
+ *   "secondShooter"  PRIORITY_RATE of the second photographer's photo price.
+ */
+export const SECOND_SHOOTER_PRIORITY = "regular";
+
+/** The second photographer's price list, in the order shown. `short_extended` = short video + extended photos. */
+export const SECOND_SHOOTER_PACKAGE_IDS = ["photos", "extended", "short_extended", "video"];
+
+/** Which second-round surcharge each package takes. Remove one to stop offering it a second round. */
+export const SECOND_ROUND_KIND = {
+  photos: "photo",
+  extended: "photo",
+  video: "video",
+  short: "video",
+  obstacle: "video",
+  short_extended: "video",
+};
+
+/** Second photographer prices per price set. A set that is missing here is not offered the option. */
+export const SECOND_SHOOTER_PRICES = {
+  IL: { photos: 130, extended: 210, short_extended: 370, video: 310 },
+};
+
+/**
+ * Grand Prix second round, added on top of the day's package: `solo` when Alina
+ * shoots alone, `secondShooter` with a second photographer. Alina says these can
+ * change: this is the one place. A set that is missing here is not offered it.
+ */
+export const SECOND_ROUND_PRICES = {
+  IL: { solo: { photo: 15, video: 25 }, secondShooter: { photo: 40, video: 30 } },
+};
+
 /** Used for any country missing from COUNTRY_SETS. */
 export const DEFAULT_SET = "INTL";
 
