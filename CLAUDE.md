@@ -37,7 +37,7 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
 - Per-user media: each client's photos live in a Firebase Storage folder named after a sanitized version of their email (`.#$[]` replaced with `_`). `src/lib/downloads.js` (`folderKeysFor`) generates all plausible folder keys so the admin can match download logs to folders.
 - `/me` (`MePage.jsx`, largest page) — client's personal gallery: lists their Storage folder, downloads files (single + zip via jszip/file-saver), logs each download to the `downloads` collection.
 - `/admin` (`AdminPage.jsx`) — upload/delete media into user folders, view per-user download history. `/admin/registrations` — manage competition sign-ups.
-- `/register` (`CompetitionPage.jsx` + `CompetitionRegistration.jsx`) — competition registration with Hebrew terms (TERMS), writes to `registrations`; package IDs (`photos`, `video`, `short`) must stay stable — the admin page maps them.
+- `/register` (`CompetitionPage.jsx`) — competition registration (terms in `competition.terms`), writes to `registrations`; package IDs (`photos`, `video`, `short`, `extended`, `obstacle`, `short_extended`, plus the `priority` add-on) must stay stable: the admin page, the roster and stored records map them.
 - Public gallery: `src/lib/galleryCache.js` caches the Storage `MainGallery` folder session-wide and pre-warms images from the app root. In production, grid images go through `/api/image` for resizing.
 - Geo pricing: `src/hooks/useGeoPrice.js` — detects country via ipapi.co (cached in sessionStorage); Israel gets ₪ prices, everyone else USD (`PRICES.IL` / `PRICES.INTL`).
 - i18n: i18next (`src/i18n.js`) plus a Google Translate loader and floating translate button. Much of the UI text is Hebrew (RTL).
@@ -222,6 +222,39 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
   - **Odds are intentionally NOT on the wheel page**: no percentages and no
     "rare" wording there. They are in `/prize-terms`, generated from the same
     weights. Legal review of that approach is still outstanding.
+- **Grand Prix and the second photographer** are per-competition switches
+  (`competitions/{id}.grandPrix` / `.secondShooter`, booleans, absent = off,
+  flipped on `/admin/registrations`). With both off the form and the stored
+  record are exactly as before (`CompetitionPage.test.js` pins the key list).
+  - **Money has one function**, `src/lib/signupOrder.js` (`buildOrder`): each
+    day's package plus its second round, then priority once; deposit =
+    `round(total * DEPOSIT_RATE)`. It reads only choices that are valid now, so
+    stale form state is never priced or stored. Numbers live only in
+    `src/config/pricing.js` (`SECOND_SHOOTER_PRICES`, `SECOND_ROUND_PRICES`,
+    per price set). The abroad amounts were scaled by hand from ILS (ratios in
+    the comment there): changing an ILS number does not move them. A set with no
+    add-on prices is offered no paid add-on.
+  - **One-line switches** there: `SECOND_SHOOTER_MODE` (`replace`: own price list
+    instead of the regular one, **awaiting Alina's confirmation**; `add`: on
+    top), `SECOND_SHOOTER_SCOPE` (`order` / `day`), `SECOND_SHOOTER_PRIORITY`
+    (`regular` = priority unchanged, `secondShooter`), `SECOND_ROUND_KIND` (which
+    packages take the photo or video surcharge; remove one to offer it none).
+    `signupOrder.test.js` pins the defaults, so a change updates that test too;
+    `CompetitionPage.switches.test.js` drives the form with them flipped.
+  - **Stored on a registration, all optional**: `grandPrixClass`
+    (`gp85|gp100|gp115|gp125`, `src/config/grandPrix.js`) and `secondRound` (on
+    the registration for one day, inside `dayPackages[i]` for several, which then
+    also carry `packageId`), `secondShooter` `{priceList, currency, mode,
+    packageIds}`, `totalAmount`, `depositAmount`, `currency`. Never `false` or
+    `null`. Totals are what the browser showed, not verified by a server. The old
+    free-text `deposit` field on early records is something else. Read them with
+    `src/lib/signupDetails.js`.
+  - Class names: Hebrew in `he.json` is the source and is copied into
+    `api/_lib/roster.js` (`GRAND_PRIX_LABELS`, drift-tested). The roster adds the
+    "second round" / "second photographer" columns only when a row needs them.
+    The entry number is still read from `classEntry` alone; on a Grand Prix row a
+    lone number there counts as the entry number.
+  - No `firestore.rules` change: `registrations` create is not field-restricted.
 - **English is served from `en.json`, not Google Translate** (`NATIVE_TARGETS`
   in `src/lib/lang.js`). Google now runs only for languages with no locale
   file. Google's banner is hidden in style.css.
