@@ -207,7 +207,7 @@
     "shortVideo": {
       "title": "فيديو قصير",
       "label": "{{price}}",
-      "extra": "حتى 15 ثانية",
+      "extra": "حتى 25 ثانية",
       "sub": "حتى 25 ثانية",
       "from": "{{price}}",
       "includes": [
@@ -311,7 +311,7 @@
     "packages": {
       "photos": "صور — {{price}} للشخص",
       "video": "فيديو — {{price}}",
-      "short": "فيديو قصير (حتى 15 ثانية) — {{price}}",
+      "short": "فيديو قصير (حتى 25 ثانية) — {{price}}",
       "priority": "تسليم سريع — {{price}} · خلال 48 ساعة",
       "extended": "الباقة الموسّعة — {{price}} للشخص",
       "obstacle": "حاجز واحد — {{price}}"
@@ -481,7 +481,6 @@
     "referralGranted": "العميل الذي أحال هذا الطلب حصل على لفة إضافية في العجلة.",
     "secondRound": "الجولة الثانية",
     "secondShooter": "مصوّران (زاويتان)",
-    "secondShooterDays": "مصوّران (زاويتان): {{days}}",
     "totalDeposit": "المجموع {{total}} · الدفعة المقدمة {{deposit}}"
   },
   "errors": {

@@ -179,7 +179,7 @@
     "shortVideo": {
       "title": "Short video",
       "label": "{{price}}",
-      "extra": "Up to 15 seconds",
+      "extra": "Up to 25 seconds",
       "sub": "Up to 25 seconds",
       "from": "{{price}}",
       "includes": [
@@ -206,7 +206,7 @@
     "packages": {
       "photos": "Photos — {{price}} per person",
       "video": "Video — {{price}}",
-      "short": "Short video (max 15 seconds) — {{price}}",
+      "short": "Short video (max 25 seconds) — {{price}}",
       "priority": "Priority delivery — {{price}} · within 48h",
       "extended": "Extended package — {{price}} per person",
       "obstacle": "One fence — {{price}}"
@@ -481,7 +481,6 @@
     "referralGranted": "The customer who referred this order received an extra spin of the wheel.",
     "secondRound": "Second round",
     "secondShooter": "Two photographers (two angles)",
-    "secondShooterDays": "Two photographers (two angles): {{days}}",
     "totalDeposit": "Total {{total}} · Deposit {{deposit}}"
   },
   "errors": {

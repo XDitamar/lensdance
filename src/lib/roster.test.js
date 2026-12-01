@@ -69,6 +69,18 @@ describe("package names", () => {
     expect(expandRows([{ riderName: "x", days: [FRI], packages: ["obstacle"] }])[0].pack).toBe(PACKAGE_LABELS.obstacle);
   });
 
+  test("the short video is 25 seconds everywhere; the single fence stays 15", () => {
+    expect(PACKAGE_LABELS.short).toBe("סרטון קצר (עד 25 שניות)");
+    for (const lang of ["he", "en", "ru", "ar"]) {
+      const { packages, shortVideo, obstacleVideo } = require(`../locales/${lang}.json`).pricing;
+      for (const text of [packages.short, shortVideo.extra, shortVideo.sub, shortVideo.includes[0]]) {
+        expect(`${lang}: ${text}`).toMatch(/25/);
+        expect(text).not.toMatch(/15/);
+      }
+      for (const text of [obstacleVideo.sub, obstacleVideo.includes[0]]) expect(text).toMatch(/15/);
+    }
+  });
+
   test("the Grand Prix names are the form's Hebrew ones", () => {
     expect(GRAND_PRIX_LABELS).toEqual(he.competition.grandPrix.classes);
     expect(Object.keys(GRAND_PRIX_LABELS)).toEqual(GRAND_PRIX_CLASSES);
@@ -79,7 +91,7 @@ describe("Grand Prix and second photographer rows", () => {
   test("one day: the class with what the rider typed, the entry number, both marks", () => {
     const [row] = expandRows([NEW_ONE_DAY]);
     expect(row).toMatchObject({
-      cls: `${GRAND_PRIX_LABELS.gp115} · 27`, number: 27, secondRound: true, secondShooter: true,
+      cls: `${GRAND_PRIX_LABELS.gp115} · 27`, number: null, secondRound: true, secondShooter: true,
       pack: `${PACKAGE_LABELS.short_extended} + ${PACKAGE_LABELS.priority}`,
     });
   });
@@ -108,8 +120,10 @@ describe("Grand Prix and second photographer rows", () => {
     expect(expandRows([{ ...NEW_ONE_DAY, classEntry: "מקצה 3 + 12" }])[0].number).toBe(12);
   });
 
-  test("a lone number is the entry number only on a Grand Prix row", () => {
+  test("a lone number is not an entry number, on a Grand Prix row or any other", () => {
+    expect(expandRows([NEW_ONE_DAY])[0].number).toBeNull();
     expect(expandRows([{ ...NEW_ONE_DAY, grandPrixClass: undefined }])[0].number).toBeNull();
+    expect(expandRows([{ ...NEW_ONE_DAY, classEntry: "מספר כניסה 27" }])[0].number).toBe(27);
   });
 
   test("the two columns appear when a row needs them, before the tick-off column", async () => {

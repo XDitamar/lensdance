@@ -62,6 +62,18 @@ test("a long second-photographer package keeps its price", async () => {
   expect(await messageFor({ ...TODAY, packages: [label] })).not.toContain(label); // as today: cut at 40
 });
 
+test("two photographers on some days: one line per day, escaped", async () => {
+  const text = await messageFor({ ...TODAY, secondShooter: true, secondShooterDays: ["יום שישי", "<שבת>"] });
+  expect(text).toContain(
+    "📸 <b>שני צלמים (שתי זוויות)</b> · יום שישי\n📸 <b>שני צלמים (שתי זוויות)</b> · &lt;שבת&gt;");
+});
+
+test("days without the two photographers flag say nothing", async () => {
+  const plain = await messageFor(TODAY);
+  sent = [];
+  expect(await messageFor({ ...TODAY, secondShooterDays: ["יום שישי"] })).toBe(plain);
+});
+
 test("junk in the new fields is ignored", async () => {
   const plain = await messageFor(TODAY);
   sent = [];
@@ -74,7 +86,7 @@ test("the browser sends nothing new for a normal sign-up", async () => {
 });
 
 test("the browser passes the new details on when there are any", async () => {
-  const extra = { grandPrix: ["x"], secondShooter: true, total: "y" };
+  const extra = { grandPrix: ["x"], secondShooter: true, secondShooterDays: ["d"], total: "y" };
   await notifyNewRegistration({ ...TODAY, ...extra });
   expect(sent[0].body).toEqual({ ...TODAY, ...extra });
 });

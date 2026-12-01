@@ -231,8 +231,14 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     same contents as the regular one. Code and stored fields keep the name
     `secondShooter`; everything a person reads says two photographers / two
     angles ("שני צלמים (שתי זוויות)" for Alina: admin list, roster, Telegram,
-    `/my-competitions`). Each package's "what's included" says it is the regular
-    contents from two angles (`competition.secondShooter.includes.*`).
+    `/my-competitions`, always per day). It is **chosen for each day
+    separately** (scope `day`). Each package's "what's included" is a note
+    (`competition.secondShooter.includes.*`) followed by the regular package's
+    full list (both lists for `short_extended`): the extra-horse and
+    extra-photo prices apply with two photographers too.
+  - **Video lengths**: the short video is 25 seconds (locales and the roster's
+    `PACKAGE_LABELS`), the single fence 15. (The training session's short clips,
+    15 seconds each, are a different product.)
   - **Money has one function**, `src/lib/signupOrder.js` (`buildOrder`): each
     day's package plus its second round, then priority once; deposit =
     `round(total * DEPOSIT_RATE)`. It reads only choices that are valid now, so
@@ -242,24 +248,26 @@ Node 22.x is required (`engines` in package.json). Deployment is Vercel (`vercel
     the comment there): changing an ILS number does not move them. A set with no
     add-on prices is offered no paid add-on.
   - **One-line switches** there: `SECOND_SHOOTER_MODE` (`replace`: own price list
-    instead of the regular one, **confirmed by Alina**; `add`: on top), `SECOND_SHOOTER_SCOPE` (`order` / `day`), `SECOND_SHOOTER_PRIORITY`
-    (`regular` = priority unchanged, `secondShooter`), `SECOND_ROUND_KIND` (which
+    instead of the regular one, **confirmed by Alina**; `add`: on top), `SECOND_SHOOTER_SCOPE` (`day`, confirmed; `order` = once per sign-up),
+    `SECOND_SHOOTER_PRIORITY` (`regular` = priority unchanged, **still to be
+    confirmed by Alina**; `secondShooter`), `SECOND_ROUND_KIND` (which
     packages take the photo or video surcharge; remove one to offer it none).
     `signupOrder.test.js` pins the defaults, so a change updates that test too;
     `CompetitionPage.switches.test.js` drives the form with them flipped.
   - **Stored on a registration, all optional**: `grandPrixClass`
     (`gp85|gp100|gp115|gp125`, `src/config/grandPrix.js`) and `secondRound` (on
     the registration for one day, inside `dayPackages[i]` for several, which then
-    also carry `packageId`), `secondShooter` `{priceList, currency, mode,
-    packageIds}`, `totalAmount`, `depositAmount`, `currency`. Never `false` or
+    also carry `packageId` and, for a day with two photographers,
+    `secondShooter: true`), `secondShooter` `{priceList, currency, mode,
+    packageIds}` (one id per day that has them), `totalAmount`, `depositAmount`, `currency`. Never `false` or
     `null`. Totals are what the browser showed, not verified by a server. The old
     free-text `deposit` field on early records is something else. Read them with
     `src/lib/signupDetails.js`.
   - Class names: Hebrew in `he.json` is the source and is copied into
     `api/_lib/roster.js` (`GRAND_PRIX_LABELS`, drift-tested). The roster adds the
     "second round" / "two photographers" columns only when a row needs them.
-    The entry number is still read from `classEntry` alone; on a Grand Prix row a
-    lone number there counts as the entry number.
+    The entry number is read from `classEntry` alone, by the same rules on every
+    row: a lone number is NOT an entry number, on a Grand Prix row either.
   - No `firestore.rules` change: `registrations` create is not field-restricted.
 - **English is served from `en.json`, not Google Translate** (`NATIVE_TARGETS`
   in `src/lib/lang.js`). Google now runs only for languages with no locale

@@ -271,10 +271,10 @@ export const DEPOSIT_RATE = 0.4;
 export const SECOND_SHOOTER_MODE = "replace";
 
 /**
+ * "day":   chosen separately for each day (Alina, December 2026).
  * "order": chosen once per sign-up and covers all its days.
- * "day":   chosen separately for each day.
  */
-export const SECOND_SHOOTER_SCOPE = "order";
+export const SECOND_SHOOTER_SCOPE = "day";
 
 /**
  * What priority costs on a second-photographer sign-up.

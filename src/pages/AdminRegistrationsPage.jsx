@@ -851,8 +851,9 @@ function SignupTags({ reg, t, packageLabel }) {
      listed day by day: a flat "photos, video" would not say which was which. */
   const packages = packageTags(d, t, packageLabel, { perDay: true });
   const withDay = (day, text) => (day ? `${day} · ${text}` : text);
-  const shooterDays = d.days.filter((x) => x.secondShooter);
-  const someDays = d.perDay && shooterDays.length > 0 && shooterDays.length < d.days.length;
+  /* The two photographers are chosen day by day: one tag for each day that has them. */
+  const shooterDays = !d.secondShooter ? []
+    : d.perDay ? d.days.filter((x) => x.secondShooter).map((x) => x.day) : [null];
 
   return (
     <>
@@ -872,13 +873,11 @@ function SignupTags({ reg, t, packageLabel }) {
           )}
         </React.Fragment>
       ))}
-      {d.secondShooter && (
-        <span style={{ ...tagStyle("#E6F2F2", "#145A5A"), fontWeight: 700 }}>
-          {`📸 ${someDays
-            ? t("registrations.secondShooterDays", { days: shooterDays.map((x) => x.day).join(", ") })
-            : t("registrations.secondShooter")}`}
+      {shooterDays.map((day) => (
+        <span key={day || "all"} style={{ ...tagStyle("#E6F2F2", "#145A5A"), fontWeight: 700 }}>
+          {`📸 ${withDay(day, t("registrations.secondShooter"))}`}
         </span>
-      )}
+      ))}
     </>
   );
 }

@@ -30,7 +30,7 @@ const one = (choice, over = {}) => order({ choices: { [FRI]: choice }, ...over }
 describe("configuration", () => {
   test("the defaults agreed on 2026-12-01", () => {
     expect(SECOND_SHOOTER_MODE).toBe("replace");
-    expect(SECOND_SHOOTER_SCOPE).toBe("order");
+    expect(SECOND_SHOOTER_SCOPE).toBe("day");
     expect(SECOND_SHOOTER_PRIORITY).toBe("regular");
     expect(DEPOSIT_RATE).toBe(0.4);
   });

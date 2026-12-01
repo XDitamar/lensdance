@@ -179,7 +179,7 @@
     "shortVideo": {
       "title": "סרטון קצר",
       "label": "{{price}}",
-      "extra": "עד 15 שניות",
+      "extra": "עד 25 שניות",
       "sub": "עד 25 שניות",
       "from": "{{price}}",
       "includes": [
@@ -206,7 +206,7 @@
     "packages": {
       "photos": "תמונות — {{price}} לאדם",
       "video": "סרטון — {{price}}",
-      "short": "סרטון של מקסימום 15 שניות — {{price}}",
+      "short": "סרטון של מקסימום 25 שניות — {{price}}",
       "priority": "מסירה מהירה — {{price}} · תוך 48 שעות",
       "extended": "חבילה מורחבת — {{price}} לאדם",
       "obstacle": "מכשול אחד — {{price}}"
@@ -481,7 +481,6 @@
     "referralGranted": "הלקוח שהפנה את ההזמנה הזו קיבל סיבוב נוסף בגלגל.",
     "secondRound": "סיבוב שני",
     "secondShooter": "שני צלמים (שתי זוויות)",
-    "secondShooterDays": "שני צלמים (שתי זוויות): {{days}}",
     "totalDeposit": "סה״כ {{total}} · מקדמה {{deposit}}"
   },
   "errors": {

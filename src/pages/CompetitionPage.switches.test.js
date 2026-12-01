@@ -13,7 +13,7 @@ jest.mock("../config/pricing", () => {
   return {
     ...real,
     SECOND_SHOOTER_MODE: "add",
-    SECOND_SHOOTER_SCOPE: "day",
+    SECOND_SHOOTER_SCOPE: "order",
     SECOND_SHOOTER_PRIORITY: "secondShooter",
     SECOND_ROUND_KIND: kinds,
   };
@@ -68,15 +68,15 @@ const pickDays = (n) => screen.getAllByRole("checkbox", { name: /May/ })
 const radio = (name, index = 0) => fireEvent.click(screen.getAllByRole("radio", { name })[index]);
 const shooters = () => screen.getAllByRole("checkbox", { name: "I want two photographers: two camera angles" });
 
-test("scope \"day\", mode \"add\" and the scaled priority all work together", async () => {
+test("scope \"order\", mode \"add\" and the scaled priority all work together", async () => {
   pickDays(2);
-  expect(shooters()).toHaveLength(2);
+  expect(shooters()).toHaveLength(1); // once for the whole sign-up
   fireEvent.click(shooters()[0]);
-  radio("Photos, standard package — 190 ₪"); // 130 + the regular 60
-  radio(/^Video — 150/); // the second day keeps the regular list
+  radio("Photos, standard package — 190 ₪", 0); // 130 + the regular 60
+  radio("Long video — 460 ₪", 1); // 310 + the regular 150
   radio("Yes, add priority delivery");
   expect(screen.getByText(/Priority delivery — 65 ₪/)).toBeInTheDocument();
-  expect(screen.getByTestId("summary-total")).toHaveTextContent("405 ₪");
+  expect(screen.getByTestId("summary-total")).toHaveTextContent("715 ₪");
 
   fireEvent.change(screen.getByPlaceholderText("First and last name"), { target: { value: "Dana" } });
   fireEvent.change(screen.getByPlaceholderText(/horse.s name/i), { target: { value: "Comet" } });
@@ -86,10 +86,9 @@ test("scope \"day\", mode \"add\" and the scaled priority all work together", as
   fireEvent.click(screen.getByRole("button", { name: /Send sign-up/ }));
   await waitFor(() => expect(addDoc).toHaveBeenCalled());
   const record = addDoc.mock.calls[0][1];
-  expect(record.secondShooter).toMatchObject({ mode: "add", packageIds: ["photos"] });
-  expect(record.dayPackages[0]).toMatchObject({ packageId: "photos", secondShooter: true });
-  expect(record.dayPackages[1]).not.toHaveProperty("secondShooter");
-  expect(record.totalAmount).toBe(405);
+  expect(record.secondShooter).toMatchObject({ mode: "add", packageIds: ["photos", "video"] });
+  for (const day of record.dayPackages) expect(day).not.toHaveProperty("secondShooter");
+  expect(record.totalAmount).toBe(715);
 });
 
 test("a package taken out of SECOND_ROUND_KIND is offered no second round", () => {

@@ -220,25 +220,62 @@ describe("second photographer", () => {
     expect(screen.queryByRole("radio", { name: /^One fence/ })).toBeNull();
   });
 
-  test("is explained: one line under the tick, and a note per package under \"what's included\"", async () => {
+  test("is explained: one line under the tick, then the note and the regular contents under \"what's included\"", async () => {
     await openForm(ssComp());
     pickDays(1);
     expect(screen.getByText("Two photographers shoot the ride from two different angles.")).toBeInTheDocument();
-    click(box);
-    const buttons = screen.getAllByRole("button", { name: "What's included" });
-    const notes = [
-      "Same contents as the standard package, shot from two angles",
-      "Same contents as the extended package, shot from two angles",
-      "Same contents as the short video and the extended package, shot from two angles",
-      "Same contents as the video package, shot from two angles",
-    ];
-    expect(buttons).toHaveLength(notes.length);
-    notes.forEach((note, i) => {
-      fireEvent.click(buttons[i]);
-      expect(screen.getByText(`· ${note}`, { normalizer: (s) => s.replace(/\s+/g, " ").trim() })).toBeInTheDocument();
+    /* Each "?" in turn, and the lines it opens. The regular list is photos,
+       video, extended, short, one fence. */
+    const opened = () => screen.getAllByRole("button", { name: "What's included" }).map((button) => {
+      fireEvent.click(button);
+      return screen.getAllByRole("listitem").map((li) => li.textContent.replace(/^·\s*/, "").trim());
     });
+    const [photos, video, extended, short] = opened();
+    expect(photos.length).toBeGreaterThan(3);
+    expect(photos.join("|")).toMatch(/30 ₪.*horse|horse.*30 ₪/i);
+    click(box);
+    const expected = [
+      ["Same contents as the standard package, shot from two angles", ...photos],
+      ["Same contents as the extended package, shot from two angles", ...extended],
+      ["Same contents as the short video and the extended package, shot from two angles",
+        ...new Set([...short, ...extended])],
+      ["Same contents as the video package, shot from two angles", ...video],
+    ];
+    expect(opened()).toEqual(expected);
     radio("Long video — 310 ₪");
     expect(within(screen.getByRole("group", { name: "Order summary" })).getByText("Two photographers (two angles)")).toBeInTheDocument();
+  });
+
+  test("is asked for each day on its own: list, stored days, total, deposit and alert follow", async () => {
+    await openForm(ssComp());
+    pickDays(2);
+    const boxes = screen.getAllByRole("checkbox", { name: box });
+    expect(boxes).toHaveLength(2);
+    fireEvent.click(boxes[0]);
+    // Only the first day's list changed.
+    expect(screen.getAllByRole("radio", { name: "Photos, standard package — 130 ₪" })).toHaveLength(1);
+    expect(screen.getAllByRole("radio", { name: /^Photos — 60 ₪/ })).toHaveLength(1);
+    radio("Photos, standard package — 130 ₪");
+    radio(/^Video — 150/);
+    expect(screen.getByTestId("summary-total")).toHaveTextContent("280 ₪");
+    expect(screen.getByTestId("summary-deposit")).toHaveTextContent("112 ₪");
+    const record = await stored();
+    expect(record.dayPackages[0]).toMatchObject({ packageId: "photos", secondShooter: true });
+    expect(record.dayPackages[1]).not.toHaveProperty("secondShooter");
+    expect(record.secondShooter.packageIds).toEqual(["photos"]);
+    expect([record.totalAmount, record.depositAmount]).toEqual([280, 112]);
+    const alert = notifyNewRegistration.mock.calls[0][0];
+    expect(alert.secondShooter).toBe(true);
+    expect(alert.secondShooterDays).toEqual([record.dayPackages[0].day]);
+  });
+
+  test("unticking a day takes its two photographers with it", async () => {
+    await openForm(ssComp());
+    pickDays(1);
+    click(box);
+    pickDays(1); // untick the day
+    pickDays(1); // and tick it again
+    expect(screen.getByRole("checkbox", { name: box })).not.toBeChecked();
   });
 
   test("is stored with its price list, and priority stays +30", async () => {
@@ -289,6 +326,8 @@ describe("second photographer", () => {
     expect(notifyNewRegistration.mock.calls[0][0]).toMatchObject({
       packages: ["Long video — 310 ₪"], secondShooter: true, grandPrix: [], total: "Total 310 ₪ · Deposit 124 ₪",
     });
+    // One day: nothing to say about which.
+    expect(notifyNewRegistration.mock.calls[0][0]).not.toHaveProperty("secondShooterDays");
   });
 
   test("a normal sign-up sends the alert it always sent", async () => {
@@ -303,7 +342,7 @@ describe("second photographer", () => {
   test("the summary lists each day and the total", async () => {
     await openForm(ssComp());
     pickDays(2);
-    click(box);
+    screen.getAllByRole("checkbox", { name: box }).forEach((tick) => fireEvent.click(tick));
     radio("Photos, standard package — 130 ₪", 0);
     radio("Long video — 310 ₪", 1);
     const summary = screen.getByRole("group", { name: "Order summary" });

@@ -41,6 +41,9 @@ function SignupExtras({ reg, t, packageLabel }) {
   const d = signupDetails(reg);
   const packages = packageTags(d, t, packageLabel, { perDay: false });
   const hasMoney = d.total != null && d.deposit != null;
+  // A line for each day with two photographers (one line for a one-day sign-up).
+  const shooterDays = !d.secondShooter ? []
+    : d.perDay ? d.days.filter((x) => x.secondShooter).map((x) => x.day) : [null];
 
   return (
     <>
@@ -58,16 +61,12 @@ function SignupExtras({ reg, t, packageLabel }) {
               </dd>
             </div>
           ))}
-          {d.secondShooter && (
-            <div className="mc-row">
+          {shooterDays.map((day) => (
+            <div className="mc-row" key={day || "all"}>
               <dt>{t("myComps.secondShooter")}</dt>
-              <dd>
-                {d.perDay && d.days.some((x) => !x.secondShooter)
-                  ? d.days.filter((x) => x.secondShooter).map((x) => x.day).join(", ")
-                  : t("myComps.yes")}
-              </dd>
+              <dd>{day || t("myComps.yes")}</dd>
             </div>
-          )}
+          ))}
           {hasMoney && (
             <>
               <div className="mc-row">

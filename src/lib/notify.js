@@ -17,7 +17,8 @@ import { auth } from "../firebase";
  * @param {{ rider?: string, competition?: string, horse?: string,
  *           classEntry?: string, day?: string, packages?: string[],
  *           contact?: string, prizeCode?: string, grandPrix?: string[],
- *           secondShooter?: boolean, total?: string }} details
+ *           secondShooter?: boolean, secondShooterDays?: string[],
+ *           total?: string }} details
  *        Packages are the labels the rider actually saw, not package ids —
  *        the server has no pricing catalogue and should not grow one.
  */
@@ -50,6 +51,7 @@ export async function notifyNewRegistration(details) {
         // Only for a competition with Grand Prix or a second photographer.
         ...(Array.isArray(details?.grandPrix) ? { grandPrix: details.grandPrix } : {}),
         ...(details?.secondShooter ? { secondShooter: true } : {}),
+        ...(details?.secondShooterDays?.length ? { secondShooterDays: details.secondShooterDays } : {}),
         ...(details?.total ? { total: details.total } : {}),
       }),
       // The rider is about to see the confirmation screen; this must not hold

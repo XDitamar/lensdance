@@ -38,7 +38,7 @@ const JSZip = require("jszip");
 const PACKAGE_LABELS = {
   photos: "תמונות",
   video: "סרטון",
-  short: "סרטון קצר (עד 15 שניות)",
+  short: "סרטון קצר (עד 25 שניות)",
   extended: "תמונות, חבילה מורחבת",
   obstacle: "מכשול אחד",
   // Sold only with a second photographer.
@@ -57,17 +57,16 @@ const GRAND_PRIX_LABELS = {
 /**
  * Grand Prix and second photographer for one row: `chosen` is where the class
  * and second round are stored (the registration, or one of its days).
- * The class the rider typed stays; the entry number is still read from it alone,
- * so a number inside the Grand Prix name can never be taken for it. On a Grand
- * Prix row the class is already known, so a lone number there is the entry number.
+ * The class the rider typed stays; the entry number is read from it alone, by the
+ * same rules as on any row, so a number inside the Grand Prix name can never be
+ * taken for it.
  */
 function optionsOf(r, chosen, shooter) {
   const typed = text(r.classEntry);
   const gp = GRAND_PRIX_LABELS[chosen.grandPrixClass] || "";
-  const lone = gp && /^\d{1,4}$/.test(typed) ? Number(typed) : null;
   return {
     cls: [gp, typed].filter(Boolean).join(" · "),
-    number: lone ?? parseClassEntry(r.classEntry).number,
+    number: parseClassEntry(r.classEntry).number,
     secondRound: !!gp && chosen.secondRound === true,
     secondShooter: shooter,
   };

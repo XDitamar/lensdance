@@ -151,6 +151,10 @@ module.exports = async function handler(req, res) {
   // step with src/config/pricing.js.
   // Grand Prix and second photographer: only some competitions send these.
   const secondShooter = body.secondShooter === true;
+  // Which days have the two photographers, when the sign-up covers several.
+  const shooterDays = Array.isArray(body.secondShooterDays)
+    ? body.secondShooterDays.map((d) => clean(d, 60)).filter(Boolean).slice(0, 14)
+    : [];
   const total = clean(body.total, 80);
   const grandPrix = Array.isArray(body.grandPrix)
     ? body.grandPrix.map((g) => clean(g, 120)).filter(Boolean).slice(0, 14)
@@ -175,7 +179,11 @@ module.exports = async function handler(req, res) {
     day && `📅 ${esc(day)}`,
     packages.length > 0 && `📦 ${esc(packages.join(" · "))}`,
     ...grandPrix.map((g) => `🏆 ${esc(g)}`),
-    secondShooter && "📸 <b>שני צלמים (שתי זוויות)</b>",
+    ...(secondShooter
+      ? (shooterDays.length ? shooterDays : [""]).map(
+          (d) => `📸 <b>שני צלמים (שתי זוויות)</b>${d ? ` · ${esc(d)}` : ""}`
+        )
+      : []),
     total && `💰 ${esc(total)}`,
     contact && `📱 ${esc(contact)}`,
     prizeCode && `🎁 קוד: ${esc(prizeCode)}`,

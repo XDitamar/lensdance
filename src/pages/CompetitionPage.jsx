@@ -59,6 +59,15 @@ const CARD_OF = {
   obstacle: "obstacleVideo",
 };
 
+/* The regular packages whose contents each two-photographer package has. The
+   extra-horse and extra-photo prices on those lists apply to it as well. */
+const SHOOTER_CONTENTS = {
+  photos: ["photos"],
+  extended: ["extended"],
+  short_extended: ["short", "extended"],
+  video: ["video"],
+};
+
 /** Only the entries of a { day: packageId } map whose package is on `list`. */
 const onList = (dayPackages, list) =>
   Object.fromEntries(Object.entries(dayPackages).filter(([, id]) => list.includes(id)));
@@ -165,7 +174,7 @@ export default function CompetitionPage() {
      Kept apart from `form`, which is written to the registration as it is. What
      is actually priced and stored is decided by buildOrder(). */
   const [choices, setChoices] = useState({}); // by day: grandPrix, grandPrixClass, secondRound, secondShooter
-  const [secondShooter, setSecondShooter] = useState(false); // once per sign-up (SECOND_SHOOTER_SCOPE "order")
+  const [secondShooter, setSecondShooter] = useState(false); // used only with SECOND_SHOOTER_SCOPE "order"
   /** Which package's "?" is open. One at a time — this is a form, not a menu. */
   const [openPkg, setOpenPkg] = useState(null);
   const [submitted, setSubmitted] = useState(false);
@@ -385,12 +394,18 @@ export default function CompetitionPage() {
     name: t(`competition.secondShooter.names.${id}`),
     price: formatMoney(packagePrice(prices.setName, id, true), prices.currencyCode),
   });
+  /** The "?" of a two-photographer package: the note, then the regular contents. */
+  const shooterIncludes = (id) => [
+    t(`competition.secondShooter.includes.${id}`),
+    ...new Set(SHOOTER_CONTENTS[id].flatMap(
+      (regular) => prices.packages.find((p) => p.id === regular)?.includes || []
+    )),
+  ];
   const listFor = (day) => (shooterFor(day)
     ? SECOND_SHOOTER_PACKAGE_IDS.map((id) => ({
         id,
         label: shooterLabel(id),
-        // Behind the "?" like every package: the regular contents, from two angles.
-        includes: [t(`competition.secondShooter.includes.${id}`)],
+        includes: shooterIncludes(id),
       }))
     : packages);
 
@@ -569,6 +584,11 @@ export default function CompetitionPage() {
             item.secondRound && t("competition.summary.secondRound"),
           ].filter(Boolean).join(" · ")),
           secondShooter: order.items.some((item) => item.secondShooter),
+          // With several days Alina needs to know which ones.
+          ...(multiDay && order.items.some((item) => item.secondShooter) ? {
+            secondShooterDays: order.items.filter((item) => item.secondShooter)
+              .map((item) => item.day.split(" · ")[0]),
+          } : {}),
           total: t("registrations.totalDeposit", {
             total: formatMoney(order.total, order.currency),
             deposit: formatMoney(order.deposit, order.currency),

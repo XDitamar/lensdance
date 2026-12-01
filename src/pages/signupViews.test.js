@@ -36,8 +36,9 @@ const NEW = {
   id: "new", competitionTitle: "Cup", riderName: "New Rider", horseName: "B", contact: "2",
   day: "Friday + Saturday", packages: ["photos", "video", "priority"], publishPermission: "yes",
   dayPackages: [
-    { day: "Friday", package: "Photos for two", packageId: "photos", grandPrixClass: "gp115", secondRound: true },
-    { day: "Saturday", package: "Video for two", packageId: "video" },
+    { day: "Friday", package: "Photos for two", packageId: "photos", grandPrixClass: "gp115", secondRound: true, secondShooter: true },
+    { day: "Saturday", package: "Video for two", packageId: "video", secondShooter: true },
+    { day: "Sunday", package: "Video alone", packageId: "video" },
   ],
   secondShooter: { priceList: "IL", currency: "ILS", mode: "replace", packageIds: ["photos", "video"] },
   totalAmount: 510, depositAmount: 204, currency: "ILS",
@@ -65,7 +66,9 @@ test("Alina's list shows the class, the second round, the second photographer an
   await show(<AdminRegistrationsPage />);
   expect(await screen.findByText("Friday · 1.15 m Junior Grand Prix (U18)")).toBeInTheDocument();
   expect(screen.getByText("Friday · Second round")).toBeInTheDocument();
-  expect(screen.getByText("📸 Two photographers (two angles)")).toBeInTheDocument();
+  expect(screen.getByText("📸 Friday · Two photographers (two angles)")).toBeInTheDocument();
+  expect(screen.getByText("📸 Saturday · Two photographers (two angles)")).toBeInTheDocument();
+  expect(screen.queryByText(/Sunday · Two photographers/)).toBeNull();
   expect(screen.getByText("💰 Total 510 ₪ · Deposit 204 ₪")).toBeInTheDocument();
   expect(screen.getByText("Friday · Photos for two")).toBeInTheDocument();
 });
@@ -80,10 +83,21 @@ test("an old sign-up on Alina's list gains nothing", async () => {
   expect(screen.queryByText(/Two photographers|Second round|Total/)).toBeNull();
 });
 
+test("a one-day sign-up with two photographers says so without a day", async () => {
+  const one = { ...OLD, id: "one", riderName: "One Day", secondShooter: { packageIds: ["photos"] } };
+  getDocs.mockImplementation(async (name) => ({
+    docs: (name === "registrations" ? [one] : []).map((r) => ({ id: r.id, data: () => r })),
+  }));
+  await show(<AdminRegistrationsPage />);
+  expect(await screen.findByText("📸 Two photographers (two angles)")).toBeInTheDocument();
+});
+
 test("my competitions shows the same for the rider", async () => {
   await show(<MyCompetitionsPage />);
   expect(await screen.findByText("Friday · 1.15 m Junior Grand Prix (U18) · Second round")).toBeInTheDocument();
-  expect(screen.getByText("Two photographers (two angles)")).toBeInTheDocument();
+  // One line per day that has them.
+  const lines = screen.getAllByText("Two photographers (two angles)").map((dt) => dt.parentElement.textContent);
+  expect(lines).toEqual(["Two photographers (two angles)Friday", "Two photographers (two angles)Saturday"]);
   expect(screen.getByText("510 ₪")).toBeInTheDocument();
   expect(screen.getByText("204 ₪")).toBeInTheDocument();
   expect(screen.getByText("Saturday · Video for two")).toBeInTheDocument();
